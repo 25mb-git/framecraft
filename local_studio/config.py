@@ -69,6 +69,8 @@ def diagnostics(root=ROOT, speech="kokoro", voice="af_heart", video=True):
                 "LTX 2.3 weights",
                 "ltx-2.3-q4",
                 [
+                    "config.json",
+                    "embedded_config.json",
                     "transformer-distilled-1.1.safetensors",
                     "vae_encoder.safetensors",
                     "vae_decoder.safetensors",

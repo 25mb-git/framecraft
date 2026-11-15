@@ -43,6 +43,28 @@ class SettingsTests(unittest.TestCase):
             self.assertFalse(checks["Gemma text encoder"])
             self.assertFalse(checks["Kokoro voice weights"])
 
+    def test_ltx_weights_without_metadata_are_not_ready(self):
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            model = root / "models/ltx-2.3-q4"
+            model.mkdir(parents=True)
+            for filename in [
+                "transformer-distilled-1.1.safetensors",
+                "vae_encoder.safetensors",
+                "vae_decoder.safetensors",
+                "connector.safetensors",
+                "spatial_upscaler_x2_v1_1.safetensors",
+                "spatial_upscaler_x2_v1_1_config.json",
+            ]:
+                (model / filename).touch()
+            self.assertFalse(diagnostics(root)["LTX 2.3 weights"])
+            (model / "config.json").write_text("{}")
+            self.assertFalse(diagnostics(root)["LTX 2.3 weights"])
+            (model / "embedded_config.json").write_text("{}")
+            self.assertTrue(diagnostics(root)["LTX 2.3 weights"])
+            (model / "config.json").unlink()
+            self.assertFalse(diagnostics(root)["LTX 2.3 weights"])
+
 
 class MediaTests(unittest.TestCase):
     def test_upload_normalized_and_rejects_invalid(self):
