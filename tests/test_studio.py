@@ -214,9 +214,13 @@ class JobTests(unittest.TestCase):
 class UITests(unittest.TestCase):
     def test_empty_studio_and_defaults(self):
         from streamlit.testing.v1 import AppTest
+        from local_studio.story_jobs import StoryJobs
 
         with tempfile.TemporaryDirectory() as root:
-            with patch("local_studio.jobs.JobManager", return_value=JobManager(Path(root))):
+            with (
+                patch("local_studio.jobs.JobManager", return_value=JobManager(Path(root))),
+                patch("local_studio.story_ui.story_manager", return_value=StoryJobs(Path(root))),
+            ):
                 app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"))
                 app.run(timeout=20)
         self.assertFalse(app.exception)

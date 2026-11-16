@@ -1,0 +1,6 @@
+mflux @ git+https://github.com/filipstrand/mflux.git@d044b990f29f9da58eb89f8812934b132e64e2e1
+mlx==0.32.4
+mlx-lm==0.32.2
+transformers==5.23.0
+rembg[cpu]==2.0.87
+onnxruntime==1.32.0

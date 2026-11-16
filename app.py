@@ -46,7 +46,14 @@ st.markdown(
     '<div class="hero"><div class="eyebrow">MADE ON YOUR MAC</div><h1>Bring a still to life.</h1><p>Turn a character, drawing, or photograph into a short AI film, with a voice you direct.</p></div>',
     unsafe_allow_html=True,
 )
-create, library, setup = st.tabs(["✦  Create", "▦  Your films", "⚙  Setup & models"])
+create, stories, library, setup = st.tabs(
+    ["✦  Quick clip", "✧  Story film", "▦  Your films", "⚙  Setup & models"]
+)
+
+with stories:
+    from local_studio.story_ui import render_stories
+
+    render_stories()
 
 with create:
     left, right = st.columns([1, 1.2], gap="large")
