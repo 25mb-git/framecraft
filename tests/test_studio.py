@@ -2,9 +2,12 @@ import io
 from pathlib import Path
 import subprocess
 import sys
+import os
+import signal
+import time
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 from PIL import Image
 from local_studio.config import Settings, diagnostics, offline_env, video_command
 from local_studio.jobs import JobManager, read_manifest
@@ -197,6 +200,37 @@ class JobTests(unittest.TestCase):
             item = self.wait()
         self.assertEqual(item["status"], "failed")
         self.assertIn("did not produce", item["error"])
+
+    def test_cancel_started_process_has_single_termination_owner(self):
+        actual = self.jobs._command
+
+        def sleepy(argv, directory, timeout=7200):
+            actual([sys.executable, "-c", "import time; time.sleep(30)"], directory, 40)
+
+        with (
+            patch("local_studio.jobs.diagnostics", return_value={}),
+            patch.object(self.jobs, "_command", side_effect=sleepy),
+            patch("local_studio.jobs.os.killpg", wraps=os.killpg) as kill,
+        ):
+            self.jobs.start(Settings(prompt="Wave"), image_bytes())
+            deadline = time.monotonic() + 3
+            while self.jobs.process is None and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertIsNotNone(self.jobs.process)
+            self.jobs.cancel()
+            item = self.wait()
+            self.assertEqual(item["status"], "cancelled")
+            self.assertEqual(kill.call_count, 1)
+
+    def test_darwin_signal_race_only_suppresses_exited_process(self):
+        process = Mock(pid=123)
+        process.poll.side_effect = [None, -15]
+        with patch("local_studio.jobs.os.killpg", side_effect=PermissionError()):
+            self.jobs._signal_process(process, signal.SIGTERM)
+        process.poll.side_effect = [None, None]
+        with patch("local_studio.jobs.os.killpg", side_effect=PermissionError()):
+            with self.assertRaises(PermissionError):
+                self.jobs._signal_process(process, signal.SIGTERM)
 
     def test_preview_completes_without_video(self):
         with (

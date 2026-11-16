@@ -35,6 +35,7 @@ def extract(request):
     weights = ROOT / "models/extraction/u2net.onnx"
     if not weights.is_file():
         raise ValueError("Missing local extraction weights. Run the story model downloader.")
+    os.environ["U2NET_HOME"] = str(weights.parent.resolve())
     # rembg's custom session takes an explicit model path and never invokes its downloader.
     from rembg import new_session, remove
 

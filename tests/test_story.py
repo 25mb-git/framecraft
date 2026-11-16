@@ -204,3 +204,88 @@ class StoryTests(unittest.TestCase):
             app.run(timeout=20)
             self.assertFalse(app.exception)
             self.assertTrue(any(button.label == "Save storyboard" for button in app.button))
+
+    def test_invalid_plan_keeps_previous_story_renderable(self):
+        invalid = json.loads(json.dumps(self.draft))
+        invalid["scenes"][0]["cast_ids"] = ["unknown-character"]
+
+        def invalid_planner(argv, directory, timeout=7200):
+            (directory / "planner_output.txt").write_text(json.dumps(invalid))
+
+        with (
+            patch(
+                "local_studio.story_jobs.story_diagnostics",
+                return_value={"Story runtime": True, "Story planner": True},
+            ),
+            patch.object(self.jobs, "_command", side_effect=invalid_planner),
+        ):
+            self.jobs.launch(self.draft["id"], "plan")
+            self.jobs.thread.join(5)
+        result = self.store.load(self.draft["id"])
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["scenes"], self.draft["scenes"])
+        from streamlit.testing.v1 import AppTest
+
+        with patch("local_studio.story_ui.story_manager", return_value=self.jobs):
+            app = AppTest.from_string(
+                "from local_studio.story_ui import render_stories\nrender_stories()"
+            )
+            app.run(timeout=20)
+            self.assertFalse(app.exception)
+
+    def test_four_character_views_and_setting_have_distinct_labels(self):
+        character = self.store.add_character("Four views", "Green figurine", [image_bytes()] * 4)
+        self.draft["cast_ids"] = [character["id"]]
+        for scene in self.draft["scenes"]:
+            scene["cast_ids"] = [character["id"]]
+        self.draft["scenes"][0]["setting_image"] = True
+        self.store.save(self.draft)
+        settings = self.store.stories / self.draft["id"] / "settings"
+        settings.mkdir()
+        (settings / "0.png").write_bytes(image_bytes("blue"))
+        self.calls = []
+        original = self.fake_worker
+        seen = []
+
+        def capture(argv, directory, timeout=7200):
+            if "mflux-generate-flux2-edit" in argv[0]:
+                seen.append(argv)
+            original(argv, directory, timeout)
+
+        with patch.object(self, "fake_worker", side_effect=capture):
+            self.assertEqual(self.run_story("images")["status"], "images_ready")
+        prompt = seen[0][seen[0].index("--prompt") + 1]
+        self.assertEqual(prompt.count("Reference image 4"), 1)
+        self.assertIn("Reference image 4 shows the desired setting", prompt)
+        self.assertEqual(
+            len(seen[0][seen[0].index("--image-paths") + 1 : seen[0].index("--output")]), 4
+        )
+
+    def test_extraction_session_uses_local_model_directory(self):
+        import os
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from local_studio.story_worker import extract
+
+        weights = self.root / "models/extraction/u2net.onnx"
+        weights.parent.mkdir(parents=True)
+        weights.touch()
+        folder = self.store.cast / self.character["id"]
+
+        def session(name, **kwargs):
+            self.assertEqual(os.environ["U2NET_HOME"], str(weights.parent.resolve()))
+            self.assertEqual(name, "u2net_custom")
+            self.assertEqual(kwargs["model_path"], str(weights))
+            self.assertEqual(kwargs["providers"], ["CPUExecutionProvider"])
+            return object()
+
+        rembg = SimpleNamespace(
+            new_session=Mock(side_effect=session), remove=lambda data, session: data
+        )
+        with (
+            patch("local_studio.story_worker.ROOT", self.root),
+            patch.dict("sys.modules", {"rembg": rembg}),
+            patch.dict(os.environ, {"U2NET_HOME": "/wrong/directory"}),
+        ):
+            extract({"folder": str(folder), "count": 1})
+        self.assertTrue((folder / "cutout_0.png").exists())

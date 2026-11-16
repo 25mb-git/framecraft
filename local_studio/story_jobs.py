@@ -193,8 +193,9 @@ class StoryJobs(JobManager):
                     300,
                 )
                 title, scenes = parse_plan((folder / "planner_output.txt").read_text(), item)
+                candidate = {**item, "title": title, "scenes": scenes}
+                validate_story(candidate, self.store)
                 item.update(title=title, scenes=scenes)
-                validate_story(item, self.store)
                 item.update(status="planned", stage="Storyboard ready to edit")
             else:
                 self._produce(folder, item, mode, stage)
@@ -220,12 +221,14 @@ class StoryJobs(JobManager):
             scene_dir.mkdir(parents=True, exist_ok=True)
             saved = artifacts.setdefault(str(index), {})
             settings = scene_settings(draft, scene)
-            refs, description = self.store.references(scene["cast_ids"])
+            refs, description = self.store.references(
+                scene["cast_ids"], budget=3 if scene.get("setting_image") else 4
+            )
             if scene.get("setting_image"):
                 setting = folder / "settings" / f"{index}.png"
                 if not setting.is_file():
                     raise ValueError(f"Scene {index + 1}: setting reference is missing.")
-                refs = refs[:3] + [setting]
+                refs = refs + [setting]
                 description += f" Reference image {len(refs)} shows the desired setting, not a character. Place the characters naturally into that environment."
             image_key = fingerprint(
                 {

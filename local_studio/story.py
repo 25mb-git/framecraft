@@ -83,7 +83,7 @@ class StoryStore:
         item.update(primary=primary, use_cutouts=bool(use_cutouts))
         write_manifest(self.cast / identifier, item)
 
-    def references(self, cast_ids):
+    def references(self, cast_ids, budget=4):
         if not 1 <= len(cast_ids) <= 3 or len(set(cast_ids)) != len(cast_ids):
             raise ValueError("Select 1–3 distinct characters per scene.")
         characters = [self.character(identifier) for identifier in cast_ids]
@@ -91,7 +91,7 @@ class StoryStore:
         # Every character gets its primary view before spare reference slots are filled.
         choices = [(c, c["primary"]) for c in characters]
         choices += [(c, i) for c in characters for i in range(c["count"]) if i != c["primary"]]
-        for character, index in choices[:4]:
+        for character, index in choices[:budget]:
             prefix = "cutout" if character["use_cutouts"] else "reference"
             path = self.cast / character["id"] / f"{prefix}_{index}.png"
             if not path.is_file():
@@ -195,9 +195,11 @@ def production_fingerprint(draft, store):
     """Identify the exact saved story and character assets behind a finished film."""
     references = []
     for index, scene in enumerate(draft["scenes"]):
-        paths, description = store.references(scene["cast_ids"])
+        paths, description = store.references(
+            scene["cast_ids"], budget=3 if scene.get("setting_image") else 4
+        )
         if scene.get("setting_image"):
-            paths = paths[:3] + [store.stories / draft["id"] / "settings" / f"{index}.png"]
+            paths = paths + [store.stories / draft["id"] / "settings" / f"{index}.png"]
         references.append(
             {"description": description, "files": [file_hash(path) for path in paths]}
         )

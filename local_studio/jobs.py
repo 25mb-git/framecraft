@@ -45,7 +45,7 @@ class JobManager:
         self.thread = None
         self.process = None
         self.current = None
-        atexit.register(self.cancel)
+        atexit.register(self.shutdown)
 
     def busy(self):
         with self.mutex:
@@ -108,14 +108,27 @@ class JobManager:
                 raise
 
     def cancel(self):
-        with self.mutex:
-            self.cancel_event.set()
-            process = self.process
-            if process and process.poll() is None:
-                try:
-                    os.killpg(process.pid, signal.SIGTERM)
-                except ProcessLookupError:
-                    pass
+        # The worker owns process termination; issuing signals here races its wait loop.
+        self.cancel_event.set()
+
+    def shutdown(self):
+        self.cancel()
+        if self.thread and self.thread is not threading.current_thread():
+            self.thread.join(timeout=7)
+
+    @staticmethod
+    def _signal_process(process, sig):
+        if process.poll() is not None:
+            return
+        try:
+            os.killpg(process.pid, sig)
+        except ProcessLookupError:
+            pass
+        except PermissionError:
+            # Darwin may report EPERM for an exited, unreaped process group.
+            # Reap it, but never hide a permission failure for a live worker.
+            if process.poll() is None:
+                raise
 
     def _command(self, argv, directory, timeout=7200):
         if self.cancel_event.is_set():
@@ -138,10 +151,10 @@ class JobManager:
                 while process.poll() is None:
                     if self.cancel_event.wait(0.2) or time.monotonic() - start > timeout:
                         try:
-                            os.killpg(process.pid, signal.SIGTERM)
+                            self._signal_process(process, signal.SIGTERM)
                             process.wait(timeout=3)
                         except subprocess.TimeoutExpired:
-                            os.killpg(process.pid, signal.SIGKILL)
+                            self._signal_process(process, signal.SIGKILL)
                             process.wait(timeout=3)
                         except ProcessLookupError:
                             pass
