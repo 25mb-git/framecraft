@@ -125,7 +125,7 @@ def render_stories():
                     st.rerun()
                 except ValueError as error:
                     st.error(str(error))
-        drafts = {d["id"]: d for d in store.drafts()}
+        drafts = {d["id"]: d for d in store.drafts() if d.get("kind") != "direct_scene"}
         if drafts:
             selected = st.selectbox(
                 "Saved stories",
@@ -328,9 +328,9 @@ def _launch(jobs, identifier, mode):
 
 
 @st.fragment(run_every="2s")
-def _progress(jobs):
-    if st.session_state.get("story_controls_busy") and not jobs.busy():
-        st.session_state["story_controls_busy"] = False
+def _progress(jobs, key="story", busy_key="story_controls_busy"):
+    if st.session_state.get(busy_key) and not jobs.busy():
+        st.session_state[busy_key] = False
         st.rerun()
     if not jobs.current:
         return
@@ -341,7 +341,7 @@ def _progress(jobs):
     st.divider()
     st.write(f"**Local production · {item.get('stage', '')}**")
     if jobs.thread and jobs.thread.is_alive():
-        if st.button("Cancel story operation"):
+        if st.button("Cancel story operation", key=f"cancel_{key}"):
             jobs.cancel()
             st.rerun()
     if item.get("error"):

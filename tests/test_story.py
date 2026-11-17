@@ -191,7 +191,9 @@ class StoryTests(unittest.TestCase):
         with patch.object(self, "fake_worker", side_effect=capture):
             result = self.run_story("images")
         self.assertEqual(result["status"], "images_ready")
-        self.assertIn(str(folder / "0.png"), seen[0])
+        setting_condition = Path(seen[0][seen[0].index("--output") - 1])
+        with Image.open(setting_condition) as conditioned:
+            self.assertEqual(conditioned.getpixel((0, 0)), (0, 0, 255))
         self.assertIn("desired setting", seen[0][seen[0].index("--prompt") + 1])
 
     def test_saved_story_editor_renders(self):
@@ -289,3 +291,91 @@ class StoryTests(unittest.TestCase):
         ):
             extract({"folder": str(folder), "count": 1})
         self.assertTrue((folder / "cutout_0.png").exists())
+
+    def make_direct_scene(self, settings=()):
+        from local_studio.direct_scene import create_scene
+
+        draft = create_scene(
+            self.store,
+            [image_bytes()] * 4,
+            [image_bytes()] * 4,
+            "Three green figures, one cap and two bald",
+            3,
+            "Eat sushi at a Tokyo counter",
+            "Eat sushi with chopsticks",
+            "",
+            list(settings),
+            frames=49,
+        )
+        draft["references_reviewed"] = True
+        self.store.save(draft)
+        self.draft = draft
+        self.calls = []
+        return draft
+
+    def test_direct_scene_requires_preview_approval_and_reuses_exact_image(self):
+        from local_studio.direct_scene import approve_preview, preview_token
+
+        self.make_direct_scene()
+        with self.assertRaisesRegex(ValueError, "approve"):
+            self.run_story("film")
+        self.assertEqual(self.calls, [])
+        draft = self.run_story("images")
+        self.assertEqual(self.calls, ["image"])
+        self.assertTrue(preview_token(draft, self.store))
+        with self.assertRaisesRegex(ValueError, "approve"):
+            self.run_story("film")
+        approve_preview(draft, self.store)
+        self.calls.clear()
+        result = self.run_story("film")
+        self.assertEqual(result["status"], "complete", result.get("error"))
+        self.assertEqual(self.calls, ["motion"])
+        result["scenes"][0]["image_prompt"] = "Visit a Tokyo arcade"
+        self.store.save(result)
+        self.assertIsNone(preview_token(result, self.store))
+        with self.assertRaisesRegex(ValueError, "approve"):
+            self.run_story("film")
+
+    def test_direct_scene_uses_four_character_and_two_setting_refs(self):
+        from local_studio.story import scene_references, production_fingerprint
+
+        self.make_direct_scene([image_bytes("blue"), image_bytes("red")])
+        refs, description = scene_references(self.draft, 0, self.store)
+        self.assertEqual(len(refs), 6)
+        self.assertIn("exactly 3", description)
+        self.assertEqual(description.count("Reference image 5"), 1)
+        self.assertIn("Reference image 6 shows the desired setting", description)
+        before = production_fingerprint(self.draft, self.store)
+        refs[5].write_bytes(image_bytes("yellow"))
+        self.assertNotEqual(before, production_fingerprint(self.draft, self.store))
+        self.assertTrue((self.store.cast / self.draft["cast_ids"][0] / "original_0.png").exists())
+
+    def test_crop_bounds_and_conditioning_memory_limit(self):
+        from local_studio.direct_scene import crop_reference
+        from local_studio.story_jobs import conditioning_references
+
+        image = image_bytes()
+        for rectangle in [(0, 0, 0, 1), (-1, 0, 1, 1), (0, 0, float("nan"), 1), (0, 0, 0.01, 1)]:
+            with self.assertRaises(ValueError):
+                crop_reference(image, rectangle)
+        with Image.open(io.BytesIO(crop_reference(image, (0.25, 0, 1, 1)))) as cropped:
+            self.assertEqual(cropped.size, (48, 64))
+        path = self.root / "large.png"
+        Image.new("RGB", (1600, 800), "green").save(path)
+        refs = conditioning_references([path], self.root)
+        with Image.open(refs[0]) as conditioned:
+            self.assertEqual(conditioned.size, (512, 256))
+        with Image.open(path) as original:
+            self.assertEqual(original.size, (1600, 800))
+
+    def test_direct_scene_editor_does_not_expose_animation_before_preview(self):
+        from streamlit.testing.v1 import AppTest
+
+        self.make_direct_scene()
+        with patch("local_studio.direct_ui.story_manager", return_value=self.jobs):
+            app = AppTest.from_string(
+                "from local_studio.direct_ui import render_new_scene\nrender_new_scene()"
+            )
+            app.run(timeout=20)
+            self.assertFalse(app.exception)
+            self.assertFalse(any("Animate this approved" in b.label for b in app.button))

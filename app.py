@@ -35,20 +35,33 @@ with st.sidebar:
     st.divider()
     st.markdown("**Your image. Your imagination.**")
     st.caption(
-        "LTX 2.3 creates the motion. Kokoro reads your words. Everything renders on this Mac after setup."
+        "FLUX creates the new scene from your references. LTX adds motion. Kokoro reads your words. Everything renders on this Mac."
     )
-    st.info("Start with a 2-second study. Local AI video can take several minutes per clip.")
+    st.info(
+        "Start in New scene to change the setting and action. Inspect the generated scene before animating it."
+    )
     st.caption(
         "Narration is a voiceover. Lip-sync and generated sound effects are not included in this version."
     )
 
 st.markdown(
-    '<div class="hero"><div class="eyebrow">MADE ON YOUR MAC</div><h1>Bring a still to life.</h1><p>Turn a character, drawing, or photograph into a short AI film, with a voice you direct.</p></div>',
+    '<div class="hero"><div class="eyebrow">MADE ON YOUR MAC</div><h1>Take your characters somewhere new.</h1><p>Extract your characters, create a new setting and action, then animate the scene you approve.</p></div>',
     unsafe_allow_html=True,
 )
-create, stories, library, setup = st.tabs(
-    ["✦  Quick clip", "✧  Story film", "▦  Your films", "⚙  Setup & models"]
+new_scene, stories, create, library, setup = st.tabs(
+    [
+        "✦  New scene",
+        "✧  Story film",
+        "Original photo animation",
+        "▦  Your films",
+        "⚙  Setup & models",
+    ]
 )
+
+with new_scene:
+    from local_studio.direct_ui import render_new_scene
+
+    render_new_scene()
 
 with stories:
     from local_studio.story_ui import render_stories
@@ -56,6 +69,9 @@ with stories:
     render_stories()
 
 with create:
+    st.info(
+        "This mode animates the original photo and preserves its scene/background. To move characters into a different setting, use New scene."
+    )
     left, right = st.columns([1, 1.2], gap="large")
     with left:
         st.subheader("01  Start with an image")

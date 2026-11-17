@@ -16,6 +16,7 @@ from .story import (
     scene_settings,
     validate_story,
     production_fingerprint,
+    scene_references,
 )
 
 
@@ -129,6 +130,19 @@ class StoryJobs(JobManager):
                 )
                 if mode in {"images", "film"}:
                     validate_story(item, self.store)
+                    if item.get("kind") == "direct_scene":
+                        if not item.get("references_reviewed"):
+                            raise ValueError(
+                                "Review the extracted references or explicitly choose originals first."
+                            )
+                        if mode == "film":
+                            from .direct_scene import preview_token
+
+                            token = preview_token(item, self.store)
+                            if not token or item.get("approved_preview") != token:
+                                raise ValueError(
+                                    "Generate and approve the current new-scene preview before animating."
+                                )
                 item.update(status="queued", stage="Preparing " + mode, error=None, operation=mode)
                 write_manifest(folder, item)
                 self.cancel_event.clear()
@@ -221,15 +235,7 @@ class StoryJobs(JobManager):
             scene_dir.mkdir(parents=True, exist_ok=True)
             saved = artifacts.setdefault(str(index), {})
             settings = scene_settings(draft, scene)
-            refs, description = self.store.references(
-                scene["cast_ids"], budget=3 if scene.get("setting_image") else 4
-            )
-            if scene.get("setting_image"):
-                setting = folder / "settings" / f"{index}.png"
-                if not setting.is_file():
-                    raise ValueError(f"Scene {index + 1}: setting reference is missing.")
-                refs = refs + [setting]
-                description += f" Reference image {len(refs)} shows the desired setting, not a character. Place the characters naturally into that environment."
+            refs, description = scene_references(draft, index, self.store)
             image_key = fingerprint(
                 {
                     "version": 1,
@@ -246,10 +252,21 @@ class StoryJobs(JobManager):
             if saved.get("image") != image_key or not valid_image(
                 reference, (draft["width"], draft["height"])
             ):
+                if mode == "film" and draft.get("kind") == "direct_scene":
+                    raise ValueError(
+                        "The approved preview is no longer current. Preview the scene again before animating."
+                    )
                 stage(f"Scene {index + 1}/{len(draft['scenes'])} · creating new setting")
                 reference.unlink(missing_ok=True)
                 self._command(
-                    image_command(draft, scene, refs, description, reference, self.root),
+                    image_command(
+                        draft,
+                        scene,
+                        conditioning_references(refs, scene_dir),
+                        description,
+                        reference,
+                        self.root,
+                    ),
                     scene_dir,
                     900,
                 )
@@ -356,6 +373,12 @@ class StoryJobs(JobManager):
             write_manifest(folder, draft)
         if mode == "images":
             draft.update(status="images_ready", stage="Scene images ready for review")
+            if draft.get("kind") == "direct_scene":
+                draft.update(
+                    preview_fingerprint=production_fingerprint(draft, self.store),
+                    preview_sha=file_hash(folder / "scenes/0/reference.png"),
+                    approved_preview=None,
+                )
             return
         stage("Joining your story")
         # Generated relative names contain no user content or shell syntax.
@@ -401,3 +424,22 @@ class StoryJobs(JobManager):
             stage="Your story is ready",
             film_fingerprint=production_fingerprint(draft, self.store),
         )
+
+
+def conditioning_references(references, scene_dir):
+    """Bound every conditioning image without modifying preserved user assets."""
+    if not 1 <= len(references) <= 6:
+        raise ValueError("Use up to four character and two setting references.")
+    folder = scene_dir / "conditioning"
+    folder.mkdir(exist_ok=True)
+    result = []
+    for index, reference in enumerate(references):
+        with Image.open(reference) as image:
+            image = image.convert("RGBA")
+            image.thumbnail((512, 512))
+            white = Image.new("RGBA", image.size, "white")
+            white.alpha_composite(image)
+            path = folder / f"{index}.png"
+            white.convert("RGB").save(path)
+            result.append(path)
+    return result

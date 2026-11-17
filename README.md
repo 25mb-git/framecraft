@@ -11,7 +11,22 @@ cd ~/Desktop/ai_storytelling_local
 
 Open http://127.0.0.1:8503. You can also double-click `Launch Studio.command` in Finder. Stop the server with Control-C. The original `ai_storytelling_m1` project is unchanged. The server listens only on this Mac and Streamlit usage telemetry is disabled.
 
-## Create a film
+## Create a new scene from your characters
+
+The first tab, **New scene**, changes the setting and action before animation. It is the right workflow for “these Smiski eating sushi in Tokyo.” **Original photo animation** is a separate mode that animates the uploaded photograph and generally keeps its original background.
+
+1. Upload **1–4 character photos or drawings**. Choose **One character · multiple views** or **A group · keep everyone**. For a group, enter the requested character count and describe distinguishing features (for example, one cap and two bald heads). Count and identity are conditioning instructions, not guaranteed recognition.
+2. Inspect each crop preview. The horizontal and vertical sliders select a normalized rectangle; a crop must retain at least 16 pixels in both dimensions. To isolate one person or figurine in a group photo, crop around that individual. Originals are preserved separately from cropped references.
+3. Optionally upload **up to two setting photos** of places or objects. Enter the new setting/action and optional exact narration. All selected references are used: at most four character plus two setting images, each normalized to at most 512×512 for conditioning memory.
+4. Select **Extract & prepare references**. Local background removal runs by default. Inspect the original crops and transparent extractions, then explicitly accept extracted characters or original crops if the extraction lost details. Failed extraction is shown clearly; it never silently switches to originals. Extraction removes backgrounds; it does not separate or identify individual characters automatically.
+5. Select **Preview new scene**. FLUX generates an actual new scene, using reference identity while disregarding the old background, staging, and pose. Review the resulting characters, setting, and action. Change direction or variation seed and preview again if necessary.
+6. Select **Animate this approved preview**. LTX receives that exact scene image; it does not generate another replacement image. Animation is blocked until the current preview is explicitly approved. Changed settings or reference assets invalidate approval and hide stale results.
+
+New scenes are durable one-scene drafts in `stories/`, with their source/cropped/extracted references in `assets/cast/`. Reopen them from **Saved new scenes**. They are kept separate from the multi-scene Story film selector, which cannot bypass preview approval. Existing photos, clips, and story films remain unchanged.
+
+A real local test using the supplied three-Smiski photograph produced a new sushi-counter image with three recognizable yellow-green figures in new eating poses. Normalizing the reference to 512 pixels reduced that four-step image-generation test to 10.3 seconds, with a reported MLX peak of 3.52 GB. This measures one image's generation steps, excluding loading; it does not guarantee every prompt will preserve character count or appearance.
+
+## Animate the original photo
 
 1. Upload a PNG, JPEG, or WebP (maximum 20 MB and 25 million pixels). Transparent regions become white. Images are normalized and stored with a safe filename, without upload metadata.
 2. Describe one clear action and camera direction. A single subject and restrained movement are good starting points. The model fits the reference image to the selected canvas; match your reference aspect ratio to avoid changes in framing.
@@ -65,7 +80,7 @@ No formatter or type checker is required by this repository. Optional lint/forma
 
 ## Story films: characters in new places
 
-Open **Story film** to create a complete short narrative. **Quick clip** remains available for animating a single uploaded image directly.
+Open **Story film** to create a complete short narrative. **Original photo animation** remains available for animating a single uploaded image directly.
 
 1. In **Your cast**, name a character and describe its recognizable appearance. Upload 1–4 views. Add other characters separately; a story can contain up to three characters.
 2. Optionally select **Extract backgrounds locally**. Review the transparent previews before enabling extracted references. Background segmentation can miss edges or keep unwanted objects; originals remain available and often work well. This is segmentation, not character training or guaranteed identity recognition.

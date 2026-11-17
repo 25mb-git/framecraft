@@ -139,7 +139,8 @@ class StoryStore:
 
 
 def validate_story(draft, store):
-    if not 2 <= len(draft["scenes"]) <= 8:
+    minimum = 1 if draft.get("kind") == "direct_scene" else 2
+    if not minimum <= len(draft["scenes"]) <= 8:
         raise ValueError("A story needs 2–8 scenes. Generate a storyboard first.")
     for scene in draft["scenes"]:
         if not scene.get("image_prompt", "").strip() or len(scene["image_prompt"]) > 4000:
@@ -195,11 +196,7 @@ def production_fingerprint(draft, store):
     """Identify the exact saved story and character assets behind a finished film."""
     references = []
     for index, scene in enumerate(draft["scenes"]):
-        paths, description = store.references(
-            scene["cast_ids"], budget=3 if scene.get("setting_image") else 4
-        )
-        if scene.get("setting_image"):
-            paths = paths + [store.stories / draft["id"] / "settings" / f"{index}.png"]
+        paths, description = scene_references(draft, index, store)
         references.append(
             {"description": description, "files": [file_hash(path) for path in paths]}
         )
@@ -213,3 +210,21 @@ def production_fingerprint(draft, store):
             "references": references,
         }
     )
+
+
+def scene_references(draft, index, store):
+    scene = draft["scenes"][index]
+    count = scene.get("setting_count", 1 if scene.get("setting_image") else 0)
+    if not isinstance(count, int) or not 0 <= count <= 2:
+        raise ValueError("Use at most two setting references per scene.")
+    legacy = "setting_count" not in scene and scene.get("setting_image")
+    refs, description = store.references(scene["cast_ids"], budget=3 if legacy else 4)
+    for setting_index in range(count):
+        filename = f"{index}.png" if legacy else f"{index}_{setting_index}.png"
+        path = store.stories / draft["id"] / "settings" / filename
+        if not path.is_file():
+            raise ValueError(f"Scene {index + 1}: a setting reference is missing.")
+        refs.append(path)
+        description += f" Reference image {len(refs)} shows the desired setting, not a character. Place the characters naturally into that environment."
+    description += " Use character references for distinctive identity only. Ignore their old background, staging and pose; create the requested action and new setting. Do not reproduce the reference layout unless explicitly requested."
+    return refs, description
