@@ -53,6 +53,14 @@ def allowed_path(name):
         return False
     if name in ROOT_FILES or name == "docs/images/studio.png":
         return True
+    if name in {
+        "static/selection/canvas.js",
+        "static/selection/canvas.html",
+        "static/selection/canvas.css",
+    }:
+        return True
+    if path.parts[:2] == ("static", "selection"):
+        return False
     if path.parts[0] == ".streamlit":
         return name == ".streamlit/config.toml"
     if len(path.parts) < 2 or path.parts[0] not in DIRECTORIES:

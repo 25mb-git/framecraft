@@ -1,0 +1,11 @@
+.selector {font-family:var(--st-font, sans-serif);color:var(--st-text-color,#111827);width:100%;box-sizing:border-box}
+.tools {display:flex;flex-wrap:wrap;gap:.6rem;align-items:end}
+label {display:flex;flex-direction:column;gap:.3rem;font-size:.875rem}
+select,button {font:inherit;font-size:.875rem;min-height:40px;border:1px solid #8886;border-radius:7px;padding:.4rem .7rem;background:var(--st-background-color,#fff);color:inherit}
+button {cursor:pointer} button:disabled {opacity:.45;cursor:default} button:focus-visible,select:focus-visible {outline:3px solid #8b80f7;outline-offset:2px}
+.surface {margin-top:.6rem;border:1px solid #8886;border-radius:9px;overflow:hidden;max-width:850px;background:#eee}
+canvas {display:block;width:100%;touch-action:none;cursor:crosshair}
+.hint {font-size:.8rem;line-height:1.5;opacity:.75;margin:.6rem 0}
+.bottom {display:flex;gap:.8rem;align-items:center;margin-top:.7rem;flex-wrap:wrap}
+#apply {background:#6254e8;color:#fff;border-color:#6254e8} #status {font-size:.875rem}
+@media(max-width:600px){.tools button{flex:1}.tools label{flex:1}}

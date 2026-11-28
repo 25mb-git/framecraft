@@ -9,6 +9,8 @@ class SharingTests(unittest.TestCase):
             "docs/SETUP.md",
             "docs/images/studio.png",
             ".streamlit/config.toml",
+            "static/selection/canvas.js",
+            "static/selection/canvas.html",
             ".github/workflows/cpu-checks.yml",
             "demo_assets/tokyo-grape.webp",
         ]:
@@ -24,6 +26,8 @@ class SharingTests(unittest.TestCase):
             ".streamlit/secrets.toml",
             ".streamlit/secrets.local.toml",
             ".streamlit/other.toml",
+            "static/selection/other.js",
+            "static/selection/secrets.toml",
             "../README.md",
         ]:
             self.assertFalse(allowed_path(name), name)

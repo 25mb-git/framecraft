@@ -218,7 +218,21 @@ def scene_references(draft, index, store):
     if not isinstance(count, int) or not 0 <= count <= 2:
         raise ValueError("Use at most two setting references per scene.")
     legacy = "setting_count" not in scene and scene.get("setting_image")
-    refs, description = store.references(scene["cast_ids"], budget=3 if legacy else 4)
+    budget = (6 - count) if scene.get("all_selected_refs") else (3 if legacy else 4)
+    if (
+        scene.get("all_selected_refs")
+        and sum(store.character(i)["count"] for i in scene["cast_ids"]) > budget
+    ):
+        raise ValueError(
+            "Too many selected character and setting references; none will be silently discarded."
+        )
+    refs, description = store.references(scene["cast_ids"], budget=budget)
+    if scene.get("all_selected_refs"):
+        names = [store.character(identifier)["name"] for identifier in scene["cast_ids"]]
+        description = (
+            f"There are exactly {len(names)} distinct named characters: {', '.join(names)}. Include each once. References with the same name are alternate views of one character, not additional characters. "
+            + description
+        )
     for setting_index in range(count):
         filename = f"{index}.png" if legacy else f"{index}_{setting_index}.png"
         path = store.stories / draft["id"] / "settings" / filename

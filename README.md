@@ -16,7 +16,7 @@ The main design choice is to separate scene creation from animation. You can che
 
 ## Workflow
 
-1. **Prepare references.** Upload up to four character images and two setting images. Crop individual characters or keep a group, then review background extraction.
+1. **Prepare references.** Upload up to four photos and two setting images. Draw a box or freehand outline around a character, keep a group, or name and select up to three separate characters from the same photo. Apply the selections, then review background extraction.
 2. **Create a scene.** Describe the action and location. Generate a preview and adjust the direction or seed if needed.
 3. **Approve and animate.** Animate the exact preview you approved, with optional short narration.
 4. **Build a story.** Use Story film for an editable storyboard and a sequence of narrated scenes.
@@ -41,6 +41,8 @@ brew install python@3.12 ffmpeg
 Open **http://127.0.0.1:8503**. After setup, launch with `./scripts/run.sh` or double-click `Launch Studio.command`. The same launcher works from the existing project directory.
 
 For a [lightweight interface preview](docs/SETUP.md#preview-without-models), install only the UI dependencies. You can browse the studio and play the bundled example without downloading models; generating new media requires the full setup.
+
+Each named character can have several selected views, with up to six references total including setting images. Freehand selections mask out the area outside the outline; they are not just rectangular crops. Precise box sliders remain available as a keyboard alternative.
 
 ## Models
 

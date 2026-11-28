@@ -93,7 +93,7 @@ class StoryJobs(JobManager):
         self.store = StoryStore(root)
 
     def launch(self, identifier, mode):
-        if mode not in {"plan", "extract", "images", "film"}:
+        if mode not in {"plan", "extract", "extract_scene", "images", "film"}:
             raise ValueError("Unknown story operation.")
         with self.mutex:
             if self.thread and self.thread.is_alive():
@@ -111,6 +111,7 @@ class StoryJobs(JobManager):
                     {
                         "plan": "Story planner",
                         "extract": "Character extraction",
+                        "extract_scene": "Character extraction",
                         "images": "Scene editor",
                         "film": "Scene editor",
                     }[mode],
@@ -165,27 +166,34 @@ class StoryJobs(JobManager):
         try:
             if mode == "extract":
                 stage("Separating character from background")
-                request = {"folder": str(folder), "count": item["count"]}
-                (folder / "extract_request.json").write_text(json.dumps(request))
-                self._command(
-                    [
-                        str(self.root / ".venv-story/bin/python"),
-                        "-m",
-                        "local_studio.story_worker",
-                        "extract",
-                        str(folder / "extract_request.json"),
-                    ],
-                    folder,
-                    180,
-                )
-                for index in range(item["count"]):
-                    with Image.open(folder / f"cutout_{index}.png") as image:
-                        image.load()
-                        if image.mode != "RGBA" or not image.getchannel("A").getbbox():
-                            raise ValueError(
-                                "Extraction produced an empty mask. Keep the original reference."
-                            )
+                self._extract_cast(folder, item)
                 item.update(status="complete", stage="Review extracted references")
+            elif mode == "extract_scene":
+                failures = []
+                for index, identifier in enumerate(item["cast_ids"]):
+                    stage(f"Extracting character {index + 1}/{len(item['cast_ids'])}")
+                    character = self.store.character(identifier)
+                    character_folder = self.store.cast / identifier
+                    character.update(status="running", error=None)
+                    write_manifest(character_folder, character)
+                    try:
+                        self._extract_cast(character_folder, character)
+                        character.update(status="complete", stage="Review extracted references")
+                    except Cancelled:
+                        character.update(status="cancelled", error="Extraction was cancelled.")
+                        raise
+                    except Exception as error:
+                        character.update(status="failed", error=str(error))
+                        failures.append(character["name"])
+                    finally:
+                        write_manifest(character_folder, character)
+                if failures:
+                    raise ValueError(
+                        "Extraction failed for "
+                        + ", ".join(failures)
+                        + ". Review the selected regions, choose them without automatic extraction, or retry."
+                    )
+                item.update(status="draft", stage="Review each character's references")
             elif mode == "plan":
                 stage("Writing your storyboard locally")
                 request = {
@@ -223,6 +231,32 @@ class StoryJobs(JobManager):
             item["elapsed_seconds"] = round(time.monotonic() - start, 2)
             write_manifest(folder, item)
             lock.close()
+
+    def _extract_cast(self, folder, character):
+        if self.cancel_event.is_set():
+            raise Cancelled()
+        for index in range(character["count"]):
+            (folder / f"cutout_{index}.png").unlink(missing_ok=True)
+        request = {"folder": str(folder), "count": character["count"]}
+        (folder / "extract_request.json").write_text(json.dumps(request))
+        self._command(
+            [
+                str(self.root / ".venv-story/bin/python"),
+                "-m",
+                "local_studio.story_worker",
+                "extract",
+                str(folder / "extract_request.json"),
+            ],
+            folder,
+            180,
+        )
+        for index in range(character["count"]):
+            with Image.open(folder / f"cutout_{index}.png") as image:
+                image.load()
+                if image.mode != "RGBA" or not image.getchannel("A").getbbox():
+                    raise ValueError(
+                        "Extraction produced an empty mask. Use the selected region without automatic extraction."
+                    )
 
     def _produce(self, folder, draft, mode, stage):
         artifacts = draft.setdefault("artifacts", {})

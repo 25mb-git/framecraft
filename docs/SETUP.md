@@ -52,7 +52,8 @@ Inference passes absolute local paths with `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFF
 - **Missing models:** open About & setup; rerun the appropriate download script. Checks validate expected files, not full integrity or available memory.
 - **Slow render or memory pressure:** close heavy apps, begin with a short landscape scene, and inspect the render log. Only one local job can run at a time.
 - **Narration too long:** shorten the exact text or choose a longer scene. Speech is measured before its video renders.
-- **Poor extraction:** inspect the cutout and explicitly use original crops instead. Cropping one character out of a group can improve conditioning.
+- **Selecting characters:** draw a box or freehand outline, then choose Apply selections. Use Separate characters from photos to give up to three regions different names. Undo, Delete selected, and Clear all change pending selections; apply them before preparing references. Precise box controls provide a keyboard alternative.
+- **Poor extraction:** inspect each automatic cutout and choose Use drawn selections if details are lost. The manually drawn outline remains masked even when automatic background removal is skipped.
 - **Wrong setting or character count:** revise the new-scene direction or seed, then preview again. Approval does not guarantee the model preserved every detail.
 - **Interrupted render:** reopen the saved story and resume. Matching validated stages are reused; changed inputs invalidate affected stages.
 - **Port 8503 occupied:** stop the other studio process with Control-C before relaunching. Keep generation workers sequential.
