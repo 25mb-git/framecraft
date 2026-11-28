@@ -31,6 +31,8 @@ Photo motion is a separate option for animating an existing image while generall
 
 A separate browser interface supports photo selections, scene previews, and approved three-second videos. It runs on the host Mac, keeps visitor sessions separate from the private studio, and expires uploads and results after 24 hours. [Hosting instructions](docs/SETUP.md#public-demo-hosting).
 
+Tailscale Funnel connects the public HTTPS website to the app on the Mac mini, which generates the videos. Visitors need no Tailscale account, app, or installation. The public interface queues requests and keeps visitor sessions separate from the personal studio.
+
 ## Run locally
 
 <details>
