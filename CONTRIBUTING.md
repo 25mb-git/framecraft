@@ -1,6 +1,6 @@
 # Contributing
 
-Keep the local-only inference boundary, explicit scene approval, and original-photo workflow intact. Discuss large model/runtime changes before implementation; model environments are isolated deliberately.
+Keep generation local and preserve scene approval, saved projects, and the photo-motion workflow.
 
 ## CPU checks
 
@@ -15,17 +15,27 @@ python3.12 -m venv .venv-ci
 .venv-ci/bin/ruff format --check app.py local_studio scripts tests
 ```
 
-Tests do not require model downloads, paid services, or API credentials. They exercise application behavior and real FFmpeg media operations with fake model workers. CI on Linux does not validate Apple Metal or actual model quality.
+These tests use stand-ins for the models and real FFmpeg video assembly, so model downloads are not required. Actual generation is tested separately on a Mac.
 
-For real generation changes, use the setup instructions and check a short scene on Apple silicon. State the model revisions, hardware, input type, settings, observed result, and whether network access was disabled. Do not call a mocked test a GPU test.
+For generation changes, check a short scene on Apple silicon and record the hardware, model versions, settings, and result.
 
 ## Changes and review
 
 - Keep inference in isolated workers; UI modules should present state and user controls.
 - Add focused regression tests for behavioral changes. Test malformed output, cancellation, and recovery where relevant.
-- Never introduce hidden downloads, hosted inference fallbacks, or fake animation success.
 - Keep uploads, models, credentials, and personal render artifacts out of git. Run `python3 scripts/audit_repository.py --history` before sharing.
 - Update user-facing documentation when workflows or setup change. Preserve theme accessibility and mobile behavior.
 - Use a concise commit/PR description explaining behavior and validation. Credit upstream components.
 
 A source-code license has not yet been chosen. Check the repository's current licensing status before reusing or distributing contributions.
+
+## Sharing an export
+
+Run the sharing audit before exporting source:
+
+```bash
+python3 scripts/audit_repository.py --history
+python3 scripts/audit_repository.py --history --export /tmp/framecraft-source.zip
+```
+
+The export includes tracked, allowlisted files and refuses to overwrite an existing archive. The audit checks paths, file sizes, and common credential patterns; also review the files yourself. Uploads, models, saved projects, and Streamlit secrets should stay out of the export.

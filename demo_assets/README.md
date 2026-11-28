@@ -1,7 +1,5 @@
-# Curated example
+# Example media
 
-`tokyo-grape.webp` is a reduced-size copy of a locally generated FLUX.2 example from this project's earlier synthetic grape-character scene test. It shows the generated grape in a Tokyo-inspired setting. The original scene-generation benchmark is described in `docs/REFERENCE.md`.
+`tokyo-grape.webp` is a smaller copy of a locally generated FLUX.2 image from an earlier synthetic grape-character test. `tokyo-story.mp4` is a compressed two-scene story using that character, with local animation and narration.
 
-This file is a static example used by the welcome screen and README. It is not the user's current output, live inference, or a guarantee of quality. No Smiski uploads, personal photographs, user projects, or model weights are included in this folder. Model terms apply independently; this provenance note is not a license grant.
-
-`tokyo-story.mp4` is a compressed copy of the same project’s earlier two-scene synthetic grape story example, with local animation and narration. It is explicitly labeled pre-rendered sample playback in About.
+The interface labels these as examples. They are pre-rendered, not generated when the page opens. This folder contains no personal uploads or model weights. Model sources and terms are linked in the [setup guide](../docs/SETUP.md).

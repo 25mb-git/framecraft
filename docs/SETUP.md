@@ -41,7 +41,7 @@ This opens the studio and the pre-rendered example in **About & setup**. It does
 | Story planning | `models/story-planner` | [Qwen3 4B Instruct](https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit) |
 | Background extraction | `models/extraction/u2net.onnx` | [rembg](https://github.com/danielgatis/rembg) / [U²-Net](https://github.com/xuebinqin/U-2-Net) |
 
-Download scripts pin Hugging Face revisions and check the extraction model checksum. See each model card for its own terms. Runtime sources are pinned in `requirements.txt` and `requirements-story.txt`; do not replace them with unreviewed latest versions just to resolve a dependency problem.
+Download scripts pin Hugging Face revisions and check the extraction model checksum. See each model card for its own terms. Runtime versions are pinned in `requirements.txt` and `requirements-story.txt`.
 
 ## Offline behavior
 
@@ -56,6 +56,12 @@ Inference passes absolute local paths with `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFF
 - **Poor extraction:** inspect each automatic cutout and choose Use drawn selections if details are lost. The manually drawn outline remains masked even when automatic background removal is skipped.
 - **Wrong setting or character count:** revise the new-scene direction or seed, then preview again. Approval does not guarantee the model preserved every detail.
 - **Interrupted render:** reopen the saved story and resume. Matching validated stages are reused; changed inputs invalidate affected stages.
-- **Port 8503 occupied:** stop the other studio process with Control-C before relaunching. Keep generation workers sequential.
+- **Port 8503 occupied:** the studio may already be running. Try opening http://127.0.0.1:8503 first. If you need to restart it, press Control-C in the terminal running the existing app, then launch again.
 
-[Detailed workflow and recorded benchmarks](REFERENCE.md) preserve the original implementation notes. Storage estimates and performance measurements are not guarantees for every Mac or input.
+## Tested performance
+
+On an M4 Pro Mac with 24 GB unified memory, one LTX test produced a 73-frame, 512 × 320 clip at 24 fps in **94.26 seconds**, including model loading. That run used local model files with network access blocked. This is one measured example; render times and output quality vary with the input, settings, and available memory.
+
+## Saved projects
+
+Character references are stored in `assets/cast/`, scenes and story films in `stories/`, and photo-motion clips in `outputs/`. Originals and drawn selections remain separate. These folders and model downloads are excluded from git. Keep them when updating the app if you want to retain your work.

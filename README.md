@@ -6,7 +6,7 @@ By [Millie Bay](https://github.com/25mb-git), a Computer Science Specialist stud
 
 ![Framecraft studio](docs/images/studio.png)
 
-[Watch an example](demo_assets/tokyo-story.mp4) · [Setup guide](docs/SETUP.md) · [Architecture](docs/ARCHITECTURE.md)
+[Watch an example](demo_assets/tokyo-story.mp4) · [Setup guide](docs/SETUP.md)
 
 Upload a character or group, describe a new setting and action, and review the generated scene before animating it. Add narration or build a story across several scenes. References, drafts, previews, and finished films stay on your Mac.
 
@@ -27,6 +27,19 @@ Photo motion is a separate option for animating an existing image while generall
 
 ## Run locally
 
+### Already installed on this Mac
+
+If the app is already running, open **http://127.0.0.1:8503**. Otherwise:
+
+```bash
+cd ~/Desktop/ai_storytelling_local
+./scripts/run.sh
+```
+
+You can also double-click `Launch Studio.command` in the project folder.
+
+### First-time setup
+
 Requires **Apple silicon macOS, Python 3.12, FFmpeg**, and at least **50 GB free storage** for the full model set and outputs. Tested on an **M4 Pro with 24 GB unified memory**.
 
 ```bash
@@ -40,7 +53,7 @@ brew install python@3.12 ffmpeg
 ./scripts/run.sh
 ```
 
-Open **http://127.0.0.1:8503**. After setup, launch with `./scripts/run.sh` or double-click `Launch Studio.command`. The same launcher works from the existing project directory.
+Open **http://127.0.0.1:8503**. On later runs, open the cloned folder and run `./scripts/run.sh`; downloads are only needed during setup.
 
 For a [lightweight interface preview](docs/SETUP.md#preview-without-models), install only the UI dependencies. You can browse the studio and play the bundled example without downloading models; generating new media requires the full setup.
 
@@ -68,7 +81,7 @@ Each named character can have several selected views, with up to six references 
 | `scripts/` | Setup, model downloads, launcher, and sharing audit |
 | `tests/` | Application, recovery, approval, and media tests |
 | `static/` | Studio styling |
-| `docs/` | Setup, architecture, workflow details, and sharing notes |
+| `docs/` | Setup guide and interface screenshot |
 | `demo_assets/` | Small curated examples, with [provenance](demo_assets/README.md) |
 
 Models, uploads, and saved projects stay out of git. The app frees memory between generation steps and can reuse completed work after an interruption.
@@ -77,8 +90,8 @@ Models, uploads, and saved projects stay out of git. The app frees memory betwee
 
 Start with short 512 × 320 scenes. Character count, fine details, and motion can vary. Narration is voiceover, not lip-sync; overlong speech must be shortened before its video renders.
 
-Automated tests check the app controls, saved projects, cancellation, and video assembly. Video generation was also tested on the Mac; see the [test results](docs/REFERENCE.md).
+Automated tests check the app controls, saved projects, cancellation, and video assembly. Video generation was also tested on the Mac; see the [test results](docs/SETUP.md#tested-performance).
 
-[Contributing and tests](CONTRIBUTING.md) · [Sharing checklist](docs/SHARING.md)
+[Contributing and tests](CONTRIBUTING.md)
 
 A source-code license has not yet been selected. Upstream model and dependency terms apply separately.
