@@ -17,6 +17,7 @@ ROOT_FILES = {
     "requirements-story.txt",
     "requirements-ci.txt",
     "requirements-preview.txt",
+    "requirements-public.txt",
     "app.py",
     "Launch Studio.command",
     ".gitignore",
@@ -54,6 +55,9 @@ def allowed_path(name):
     if name in ROOT_FILES or name == "docs/images/studio.png":
         return True
     if name in {
+        "static/public/index.html",
+        "static/public/app.js",
+        "static/public/style.css",
         "static/selection/canvas.js",
         "static/selection/canvas.html",
         "static/selection/canvas.css",

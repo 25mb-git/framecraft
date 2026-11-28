@@ -1,0 +1,239 @@
+import base64
+import io
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+from PIL import Image
+from starlette.testclient import TestClient
+from local_studio.public_app import create_app
+from local_studio.public_service import PublicService, PublicError, TTL, MAX_BODY
+from local_studio.story_jobs import StoryJobs
+
+
+def request_data():
+    output = io.BytesIO()
+    Image.new("RGB", (64, 64), "red").save(output, "PNG")
+    return {
+        "description": "A red character",
+        "prompt": "Eating sushi",
+        "references": [
+            {
+                "image": base64.b64encode(output.getvalue()).decode(),
+                "region": {"character": 0, "kind": "box", "points": [[0, 0], [1, 1]]},
+            }
+        ],
+    }
+
+
+class PublicTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.now = 100000.0
+        self.service = PublicService(data=Path(self.temp.name), clock=lambda: self.now)
+        self.addCleanup(self.service.close)
+        self.app = create_app(
+            self.service, origin="http://testserver", secure=False, start_workers=False
+        )
+        self.client = TestClient(self.app)
+        self.addCleanup(self.client.close)
+        session = self.client.get("/api/session").json()
+        self.headers = {"Origin": "http://testserver", "X-Framecraft-CSRF": session["csrf"]}
+        self.owner = self.service.session(self.client.cookies["framecraft_visitor"])["id"]
+
+    def preview(self):
+        response = self.client.post("/api/preview", json=request_data(), headers=self.headers)
+        self.assertEqual(response.status_code, 202, response.text)
+        return response.json()["id"]
+
+    def test_owner_checks_and_private_files_not_exposed(self):
+        task = self.preview()
+        with TestClient(self.app) as stranger:
+            session = stranger.get("/api/session").json()
+            headers = {"Origin": "http://testserver", "X-Framecraft-CSRF": session["csrf"]}
+            for suffix in ["", "/media"]:
+                self.assertEqual(stranger.get("/api/tasks/" + task + suffix).status_code, 404)
+            for suffix in ["/cancel", "/animate"]:
+                self.assertEqual(
+                    stranger.post(
+                        "/api/tasks/" + task + suffix, json={}, headers=headers
+                    ).status_code,
+                    404,
+                )
+        for url in ["/outputs/secret.mp4", "/assets/state.sqlite", "/assets/../app.py"]:
+            self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertNotIn("draft", self.client.get("/api/tasks/" + task).json())
+        self.assertEqual(
+            self.client.post(
+                "/api/tasks/" + task + "/animate", json={}, headers=self.headers
+            ).status_code,
+            409,
+        )
+
+    def test_csrf_body_and_cookie(self):
+        self.assertEqual(self.client.post("/api/preview", json=request_data()).status_code, 403)
+        self.assertEqual(
+            self.client.post(
+                "/api/preview",
+                json=request_data(),
+                headers={**self.headers, "Origin": "https://evil.example"},
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/preview",
+                content="{}",
+                headers={
+                    **self.headers,
+                    "Content-Type": "application/json",
+                    "Content-Length": str(MAX_BODY + 1),
+                },
+            ).status_code,
+            413,
+        )
+        with TestClient(create_app(self.service, start_workers=False)) as secure:
+            cookie = secure.get("/api/session").headers["set-cookie"].lower()
+            for flag in ["secure", "httponly", "samesite=strict"]:
+                self.assertIn(flag, cookie)
+
+    def test_quotas_persist_and_failed_uploads_are_charged(self):
+        for _ in range(4):
+            bad = request_data()
+            bad["references"][0]["image"] = "bad"
+            self.assertEqual(
+                self.client.post("/api/preview", json=bad, headers=self.headers).status_code, 400
+            )
+        other_service = PublicService(data=Path(self.temp.name), clock=lambda: self.now)
+        self.addCleanup(other_service.close)
+        with self.assertRaises(PublicError) as caught:
+            other_service.create_preview(self.owner, request_data())
+        self.assertEqual(caught.exception.status, 429)
+        for _ in range(8):
+            _, session = self.service.new_session()
+            bad = request_data()
+            bad["references"][0]["image"] = "bad"
+            with self.assertRaises(PublicError):
+                self.service.create_preview(session["id"], bad)
+        _, fresh = self.service.new_session()
+        with self.assertRaises(PublicError) as caught:
+            self.service.create_preview(fresh["id"], request_data())
+        self.assertEqual(caught.exception.status, 429)
+
+    def test_queue_capacity_cleanup_and_cancelled_active_protection(self):
+        first = self.preview()
+        for _ in range(3):
+            _, session = self.service.new_session()
+            self.service.create_preview(session["id"], request_data())
+        _, session = self.service.new_session()
+        with self.assertRaises(PublicError) as caught:
+            self.service.create_preview(session["id"], request_data())
+        self.assertEqual(caught.exception.status, 429)
+        self.service.current_task = first
+        self.service.current_runner = Mock()
+        self.service.cancel(self.owner, first)
+        self.now += TTL + 1
+        self.service.cleanup()
+        self.assertTrue(self.service._workspace(self.owner).exists())
+        self.service.current_task = self.service.current_runner = None
+        self.service.cleanup()
+        self.assertFalse(self.service._workspace(self.owner).exists())
+        with self.assertRaises(PublicError):
+            self.service.owned_task(self.owner, first)
+
+    def test_storage_and_selection_bounds(self):
+        with patch.object(self.service, "_storage", return_value=512 * 1024 * 1024):
+            response = self.client.post("/api/preview", json=request_data(), headers=self.headers)
+            self.assertEqual(response.status_code, 429)
+        bad = request_data()
+        bad["references"][0]["region"]["points"] = [[-1, 0], [1, 1]]
+        response = self.client.post("/api/preview", json=bad, headers=self.headers)
+        self.assertEqual(response.status_code, 400)
+
+    def test_runtime_lock_is_shared_but_store_is_separate(self):
+        runtime = Path(self.temp.name) / "runtime"
+        runtime.mkdir()
+        visitor = Path(self.temp.name) / "visitor"
+        runner = StoryJobs(runtime, data_root=visitor)
+        self.addCleanup(runner.shutdown)
+        self.assertEqual(runner.root, runtime)
+        self.assertEqual(runner.outputs, runtime / "outputs")
+        self.assertEqual(runner.store.stories, visitor / "stories")
+
+    def test_preview_approval_and_media_ranges_validate_saved_content(self):
+        from local_studio.story import StoryStore, production_fingerprint, file_hash
+
+        task = self.preview()
+        row = self.service.owned_task(self.owner, task)
+        store = StoryStore(self.service._workspace(self.owner))
+        draft = store.load(row["draft"])
+        folder = store.stories / draft["id"]
+        preview = folder / "scenes/0/reference.png"
+        preview.parent.mkdir(parents=True)
+        Image.new("RGB", (512, 320), "blue").save(preview)
+        draft.update(
+            preview_fingerprint=production_fingerprint(draft, store),
+            preview_sha=file_hash(preview),
+            status="images_ready",
+        )
+        store.save(draft)
+        with self.service.db() as db:
+            db.execute("UPDATE tasks SET status='complete' WHERE id=?", (task,))
+        response = self.client.get("/api/tasks/" + task + "/media", headers={"Range": "bytes=0-7"})
+        self.assertEqual(response.status_code, 206)
+        self.assertEqual(response.content, preview.read_bytes()[:8])
+        animation = self.service.animate(self.owner, task)
+        self.assertEqual(self.service.owned_task(self.owner, animation)["kind"], "film")
+        self.assertTrue(store.load(draft["id"])["approved_preview"])
+        Image.new("RGB", (512, 320), "green").save(preview)
+        self.assertEqual(self.client.get("/api/tasks/" + task + "/media").status_code, 404)
+        with self.assertRaises(PublicError):
+            self.service.animate(self.owner, task)
+
+    def test_queue_runner_waits_for_shared_lock_and_finishes(self):
+        import threading
+        from local_studio.story import StoryStore, production_fingerprint, file_hash
+
+        service = self.service
+
+        class Runner:
+            def __init__(self, root, data_root):
+                self.store = StoryStore(data_root)
+                self.waited = False
+
+            def busy(self):
+                if not self.waited:
+                    self.waited = True
+                    return True
+                return False
+
+            def launch(self, identifier, kind):
+                def render():
+                    draft = self.store.load(identifier)
+                    path = self.store.stories / identifier / "scenes/0/reference.png"
+                    path.parent.mkdir(parents=True)
+                    Image.new("RGB", (512, 320), "blue").save(path)
+                    draft.update(
+                        status="images_ready",
+                        preview_sha=file_hash(path),
+                        preview_fingerprint=production_fingerprint(draft, self.store),
+                    )
+                    self.store.save(draft)
+
+                self.thread = threading.Thread(target=render)
+                self.thread.start()
+
+            def cancel(self):
+                pass
+
+            def shutdown(self):
+                pass
+
+        service.runner_factory = Runner
+        task = self.preview()
+        with service.db() as db:
+            db.execute("UPDATE tasks SET status='running' WHERE id=?", (task,))
+        service._run_task(service.owned_task(self.owner, task))
+        self.assertEqual(service.status(self.owner, task)["status"], "complete")
+        self.assertEqual(self.client.get("/api/tasks/" + task + "/media").status_code, 200)

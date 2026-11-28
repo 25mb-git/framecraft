@@ -65,3 +65,21 @@ On an M4 Pro Mac with 24 GB unified memory, one LTX test produced a 73-frame, 51
 ## Saved projects
 
 Character references are stored in `assets/cast/`, scenes and story films in `stories/`, and photo-motion clips in `outputs/`. Originals and drawn selections remain separate. These folders and model downloads are excluded from git. Keep them when updating the app if you want to retain your work.
+
+## Public demo hosting
+
+The public interface runs separately from the private Streamlit studio. Install the local models first, then:
+
+```bash
+.venv/bin/python -m pip install -r requirements-public.txt
+FRAMECRAFT_PUBLIC_ORIGIN=http://127.0.0.1:8504 \
+FRAMECRAFT_PUBLIC_SECURE_COOKIES=0 ./scripts/run_public.sh
+```
+
+Open http://127.0.0.1:8504 for a local check. For public HTTPS hosting, set `FRAMECRAFT_PUBLIC_ORIGIN` to the exact public origin (including its port) and `FRAMECRAFT_PUBLIC_SECURE_COOKIES=1`, then forward that HTTPS endpoint to loopback port 8504. Run one server process. The private app remains on port 8503.
+
+Visitors can upload one or two character references and one setting image, draw selections, generate a scene preview, and approve it for a three-second video with optional short English narration. Images are limited to 2 MB and four million pixels each. No private library, logs, or settings are served.
+
+Visitor workspaces and queue state live in ignored `public_data/`; `FRAMECRAFT_PUBLIC_DATA` can choose another separate directory. Sessions expire after 24 hours; a background cleanup runs every minute and waits for any active worker to stop before deleting its files. Keep the browser cookie to revisit results.
+
+Each visitor gets four generation requests per hour, including at most one video. The whole demo allows twelve requests and four videos per hour, at most four pending/active jobs, forty sessions, and a 512 MB storage admission budget. Failed or cancelled requests still count. The queue shares the private studio's render lock, so local and public models do not run concurrently. Each worker command has a ten-minute timeout; jobs waiting for the studio have a fifteen-minute deadline.

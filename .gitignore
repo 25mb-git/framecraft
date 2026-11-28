@@ -27,3 +27,5 @@ dist/
 
 .streamlit/secrets.toml
 .streamlit/secrets.*
+
+public_data/

@@ -8,7 +8,7 @@ By [Millie Bay](https://github.com/25mb-git), a Computer Science Specialist stud
 
 [Watch an example](demo_assets/tokyo-story.mp4) · [Setup guide](docs/SETUP.md)
 
-Upload a character or group, describe a new setting and action, and review the generated scene before animating it. Add narration or build a story across several scenes. References, drafts, previews, and finished films stay on your Mac.
+Upload a character or group, describe a new setting and action, and review the generated scene before animating it. Add narration or build a story across several scenes. In the local app, references, drafts, previews, and finished films stay on your Mac.
 
 ## From hosted APIs to local models
 
@@ -24,6 +24,10 @@ The main design choice is to separate scene creation from animation. You can che
 4. **Build a story.** Use Story film for an editable storyboard and a sequence of narrated scenes.
 
 Photo motion is a separate option for animating an existing image while generally keeping its original setting. Library holds saved clips; story projects remain available in their workspace.
+
+## Public demo mode
+
+A separate browser interface supports photo selections, scene previews, and approved three-second videos. It runs on the host Mac, keeps visitor sessions separate from the private studio, and expires uploads and results after 24 hours. [Hosting instructions](docs/SETUP.md#public-demo-hosting).
 
 ## Run locally
 

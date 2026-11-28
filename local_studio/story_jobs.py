@@ -88,9 +88,9 @@ def valid_image(path, size):
 
 
 class StoryJobs(JobManager):
-    def __init__(self, root=ROOT):
+    def __init__(self, root=ROOT, data_root=None):
         super().__init__(root)
-        self.store = StoryStore(root)
+        self.store = StoryStore(data_root or root)
 
     def launch(self, identifier, mode):
         if mode not in {"plan", "extract", "extract_scene", "images", "film"}:
