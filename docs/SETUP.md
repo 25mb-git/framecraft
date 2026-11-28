@@ -1,0 +1,48 @@
+# Setup and troubleshooting
+
+Framecraft runs inference on Apple silicon macOS. The UI and fake-worker tests can run without model weights, but Linux CI is not an inference environment.
+
+## Install
+
+Use native arm64 Python **3.12**, not a Rosetta interpreter. Python 3.13 is not supported by this setup. Install `python@3.12` and `ffmpeg` with Homebrew, then run these commands from the repository root:
+
+```bash
+./scripts/setup.sh
+./scripts/setup_story.sh
+.venv/bin/python scripts/download_models.py
+.venv-story/bin/python scripts/download_story_models.py
+./scripts/run.sh
+```
+
+Two isolated environments keep the tested LTX/speech stack separate from the scene editing/planning stack. Downloads need internet; they are never triggered silently by the UI. Allow at least 50 GB of free space, plus room for outputs. The core models alone occupy roughly 29 GB; the scene editor, planner, and extraction model add more.
+
+The launch script uses absolute project-relative paths and localhost port **8503**. The double-click launcher uses the same script. No API credentials or `.env` file are required.
+
+## Model inventory
+
+| Capability | Local folder | Source |
+| --- | --- | --- |
+| Animation | `models/ltx-2.3-q4` | [LTX 2.3 distilled Q4](https://huggingface.co/dgrauet/ltx-2.3-mlx-q4) |
+| LTX text encoding | `models/gemma-3-12b-4bit` | [Gemma 3 12B 4-bit](https://huggingface.co/mlx-community/gemma-3-12b-it-4bit) |
+| English narration | `models/kokoro` | [Kokoro MLX](https://huggingface.co/mlx-community/Kokoro-82M-bf16) |
+| Reference scene editing | `models/flux2-klein-4b-q4` | [FLUX.2 Klein 4B Q4](https://huggingface.co/mflux-community/flux2-klein-4b-mflux-q4) |
+| Story planning | `models/story-planner` | [Qwen3 4B Instruct](https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit) |
+| Background extraction | `models/extraction/u2net.onnx` | [rembg](https://github.com/danielgatis/rembg) / [U²-Net](https://github.com/xuebinqin/U-2-Net) |
+
+Download scripts pin Hugging Face revisions and check the extraction model checksum. See each model card for its own terms. Runtime sources are pinned in `requirements.txt` and `requirements-story.txt`; do not replace them with unreviewed latest versions just to resolve a dependency problem.
+
+## Offline behavior
+
+Inference passes absolute local paths with `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, and telemetry disabled. Kokoro's English pronunciation package and voice files are preflighted. rembg's custom session points to the local ONNX model and local `U2NET_HOME`. Streamlit usage telemetry is disabled. A network-denied OS sandbox was used for individual model benchmarks, but the ordinary launcher does not install a system-wide network firewall.
+
+## Common issues
+
+- **Missing models:** open About & setup; rerun the appropriate download script. Checks validate expected files, not full integrity or available memory.
+- **Slow render or memory pressure:** close heavy apps, begin with a short landscape scene, and inspect the render log. Only one local job can run at a time.
+- **Narration too long:** shorten the exact text or choose a longer scene. Speech is measured before its video renders.
+- **Poor extraction:** inspect the cutout and explicitly use original crops instead. Cropping one character out of a group can improve conditioning.
+- **Wrong setting or character count:** revise the new-scene direction or seed, then preview again. Approval does not guarantee the model preserved every detail.
+- **Interrupted render:** reopen the saved story and resume. Matching validated stages are reused; changed inputs invalidate affected stages.
+- **Port 8503 occupied:** stop the other studio process with Control-C before relaunching. Keep generation workers sequential.
+
+[Detailed workflow and recorded benchmarks](REFERENCE.md) preserve the original implementation notes. Storage estimates and performance measurements are not guarantees for every Mac or input.

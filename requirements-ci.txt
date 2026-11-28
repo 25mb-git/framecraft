@@ -1,0 +1,3 @@
+# CPU-only application checks; no model runtimes or downloads.
+-r requirements-preview.txt
+ruff==0.14.3

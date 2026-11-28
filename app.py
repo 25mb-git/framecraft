@@ -4,23 +4,15 @@ import streamlit as st
 from local_studio.config import FRAMES, SIZES, VOICES, Settings, diagnostics
 from local_studio.jobs import JobManager
 from local_studio.media import save_reference
+from local_studio.ui import render_shell, render_about
 import tempfile
 from pathlib import Path
 
-st.set_page_config(page_title="Local Storytelling Studio", page_icon="✦", layout="wide")
-st.markdown(
-    """<style>
-.block-container {max-width:1180px;padding-top:2.5rem;padding-bottom:3rem}
-h1 {letter-spacing:-.045em;font-weight:750!important} h2,h3 {letter-spacing:-.025em}
-.hero {padding:1.6rem 1.8rem;border:1px solid #9075f544;border-radius:24px;background:linear-gradient(120deg,#9075f518,#6ab8aa10);margin-bottom:1.5rem}
-.eyebrow {font-size:.75rem;letter-spacing:.16em;font-weight:650;color:#967bf0;margin:0 0 .7rem}
-.hero h1 {font-size:2.6rem;margin:0 0 .45rem}.hero p {opacity:.75;max-width:650px;margin:0}
-[data-testid="stButton"] button,[data-testid="stDownloadButton"] button {border-radius:12px;min-height:2.7rem}
-[data-testid="stMetric"] {border:1px solid #88888825;border-radius:14px;padding:1rem}
-@media(max-width:700px){.block-container{padding-top:4.75rem}.hero{padding:1.2rem}.hero h1{font-size:2rem}}
-</style>""",
-    unsafe_allow_html=True,
+st.set_page_config(
+    page_title="Framecraft · Local storytelling studio", page_icon="◈", layout="wide"
 )
+
+render_shell()
 
 
 @st.cache_resource
@@ -29,32 +21,13 @@ def manager():
 
 
 jobs = manager()
-with st.sidebar:
-    st.markdown("### ✦ Storytelling")
-    st.caption("LOCAL STUDIO / APPLE SILICON")
-    st.divider()
-    st.markdown("**Your image. Your imagination.**")
-    st.caption(
-        "FLUX creates the new scene from your references. LTX adds motion. Kokoro reads your words. Everything renders on this Mac."
-    )
-    st.info(
-        "Start in New scene to change the setting and action. Inspect the generated scene before animating it."
-    )
-    st.caption(
-        "Narration is a voiceover. Lip-sync and generated sound effects are not included in this version."
-    )
-
-st.markdown(
-    '<div class="hero"><div class="eyebrow">MADE ON YOUR MAC</div><h1>Take your characters somewhere new.</h1><p>Extract your characters, create a new setting and action, then animate the scene you approve.</p></div>',
-    unsafe_allow_html=True,
-)
 new_scene, stories, create, library, setup = st.tabs(
     [
-        "✦  New scene",
-        "✧  Story film",
-        "Original photo animation",
-        "▦  Your films",
-        "⚙  Setup & models",
+        "Studio",
+        "Story film",
+        "Photo motion",
+        "Library",
+        "About & setup",
     ]
 )
 
@@ -70,7 +43,7 @@ with stories:
 
 with create:
     st.info(
-        "This mode animates the original photo and preserves its scene/background. To move characters into a different setting, use New scene."
+        "This mode animates the original photo and preserves its scene/background. To move characters into a different setting, use Studio."
     )
     left, right = st.columns([1, 1.2], gap="large")
     with left:
@@ -142,9 +115,7 @@ with create:
         )
         busy = jobs.busy()
         st.session_state["controls_busy"] = busy
-        if st.button(
-            "▶  Preview narration", disabled=busy or not narration.strip(), width="stretch"
-        ):
+        if st.button("Preview narration", disabled=busy or not narration.strip(), width="stretch"):
             try:
                 preview_settings = Settings(
                     **{**settings.__dict__, "prompt": prompt.strip() or "Voice preview"}
@@ -154,7 +125,7 @@ with create:
             except ValueError as error:
                 st.error(str(error))
         if st.button(
-            "✦  Animate on this Mac",
+            "Animate on this Mac",
             type="primary",
             width="stretch",
             disabled=busy or not valid_upload or not prompt.strip(),
@@ -252,22 +223,32 @@ with library:
             )
 
 with setup:
-    st.subheader("Built for this Mac")
+    render_about()
+    st.divider()
+    st.subheader("Model setup")
     st.write(
         "LTX 2.3 distilled, quantized to 4-bit, creates real image-conditioned video through MLX. Gemma is its local text encoder. Kokoro supplies English narration in a separate process so speech memory is released before animation."
     )
-    for name, ready in diagnostics().items():
+    from local_studio.story_jobs import story_diagnostics
+
+    for name, ready in {**diagnostics(), **story_diagnostics()}.items():
         st.write(f"{'✓' if ready else '○'} **{name}** — {'Ready' if ready else 'Missing'}")
     st.caption(
         "These checks verify local files and tools, not generation quality or enough available memory. Close memory-heavy apps before rendering."
     )
     st.code(
-        "./scripts/setup.sh\n.venv/bin/python scripts/download_models.py\n./scripts/run.sh",
+        "./scripts/setup.sh\n./scripts/setup_story.sh\n.venv/bin/python scripts/download_models.py\n.venv-story/bin/python scripts/download_story_models.py\n./scripts/run.sh",
         language="bash",
     )
     st.write(
-        "Setup downloads packages and about 29 GB of model weights. Subsequent renders use local paths with Hugging Face and Transformers offline mode. The app never sends images or prompts to a hosted AI service."
+        "Setup downloads packages and about 29 GB of core model weights plus the scene and story models. Subsequent renders use local paths with Hugging Face and Transformers offline mode. The app never sends images or prompts to a hosted AI service."
     )
     st.caption(
-        "Model licenses and research notes are in README.md. Keep at least 40 GB of free storage for setup and outputs."
+        "Model terms and setup details are linked in docs/SETUP.md. Allow at least 50 GB free for the full workflow and outputs."
     )
+
+
+st.markdown(
+    '<div class="fc-footer">Framecraft · Local storytelling studio</div>',
+    unsafe_allow_html=True,
+)

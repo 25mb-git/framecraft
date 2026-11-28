@@ -1,0 +1,45 @@
+/* Framecraft shell. Native Streamlit widgets retain their theme and accessibility. */
+:root { --fc-ink:#111827; --fc-indigo:#6254e8; --fc-muted:#64748b; }
+html, body, [data-testid="stAppViewContainer"] { font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.block-container { max-width:1200px; padding-top:2.5rem; padding-bottom:4rem; }
+[data-testid="stMarkdownContainer"] p { font-size:1rem; line-height:1.65; }
+[data-testid="stWidgetLabel"] p { font-size:.875rem; font-weight:550; }
+h1,h2,h3 { letter-spacing:-.035em; }
+[data-testid="stCaptionContainer"] p { font-size:.875rem; line-height:1.5; }
+[data-testid="stAppDeployButton"] { display:none; }
+.fc-brand { display:flex; align-items:center; gap:.65rem; margin-bottom:1.25rem; }
+.fc-mark { display:grid; place-items:center; width:32px; height:32px; border-radius:9px; background:#6254e8; color:#fff; font-weight:800; font-size:19px; }
+.fc-wordmark { font-size:1.1rem; font-weight:750; letter-spacing:-.04em; }
+.fc-subbrand { margin-left:auto; font-size:.75rem; color:var(--text-color); opacity:.65; letter-spacing:.04em; }
+.fc-hero { display:grid; grid-template-columns:1.12fr 1fr; gap:2rem; padding:2.25rem; border-radius:24px; background:#111827; color:#f8fafc; overflow:hidden; margin-bottom:1.6rem; }
+.fc-hero-copy { display:flex; flex-direction:column; justify-content:center; }
+.fc-eyebrow { color:#b6b0ff; font-size:.75rem; font-weight:700; letter-spacing:.15em; text-transform:uppercase; margin-bottom:.85rem; }
+.fc-hero h1 { color:#fff; font-size:clamp(2rem,3.7vw,3.1rem); font-weight:750; line-height:1.08; letter-spacing:-.055em; margin:0 0 1rem; padding:0; }
+.fc-hero p { color:#cbd5e1; font-size:1rem; line-height:1.65; margin:0; max-width:430px; }
+.fc-facts { display:flex; flex-wrap:wrap; gap:.55rem; margin-top:1.4rem; }
+.fc-facts span { border:1px solid #47516b; color:#e2e8f0; padding:.3rem .6rem; border-radius:20px; font-size:.75rem; }
+.fc-frame { margin:0; background:#202b3f; border:1px solid #485369; border-radius:14px; overflow:hidden; align-self:center; box-shadow:0 16px 40px #0003; }
+.fc-frame img { display:block; width:100%; aspect-ratio:1.6; object-fit:cover; }
+.fc-frame figcaption { padding:.7rem .85rem; color:#d7dfec; font-size:.75rem; display:flex; justify-content:space-between; gap:1rem; }
+.fc-frame figcaption span:last-child { color:#8ee0cd; }
+.fc-section-tag { color:var(--text-color); opacity:.65; font-size:.75rem; text-transform:uppercase; letter-spacing:.12em; margin-bottom:.4rem; }
+.fc-note { border-left:3px solid #6254e8; padding:.2rem 0 .2rem 1rem; font-size:.9rem; line-height:1.6; }
+[data-baseweb="tab-list"] { gap:.4rem; padding-bottom:.35rem; }
+button[data-baseweb="tab"] { height:3rem; padding:0 .9rem; border-radius:10px 10px 0 0; font-weight:600; }
+[data-testid="stButton"] button,[data-testid="stDownloadButton"] button { min-height:2.75rem; border-radius:10px; font-weight:600; }
+[data-testid="stButton"] button:focus-visible,[data-testid="stDownloadButton"] button:focus-visible { outline:3px solid #8b80f7; outline-offset:3px; }
+[data-testid="stFileUploader"] { border-radius:14px; }
+[data-testid="stExpander"] { border-radius:14px; }
+[data-testid="stSidebar"] .block-container { padding-top:2rem; }
+.fc-sidebar-title { font-weight:750; letter-spacing:-.04em; font-size:1.35rem; margin-top:1rem; }
+.fc-sidebar-caption { font-size:.75rem; opacity:.65; line-height:1.6; }
+.fc-footer { margin-top:3rem; padding-top:1rem; border-top:1px solid #8883; color:var(--text-color); opacity:.6; font-size:.75rem; }
+@media(max-width:800px) {
+ .block-container { padding-top:4.5rem; }
+ .fc-hero { grid-template-columns:1fr; padding:1.5rem; gap:1.4rem; }
+ .fc-hero h1 { font-size:2.25rem; }
+ .fc-frame { max-width:480px; }
+ .fc-subbrand { display:none; }
+ button[data-baseweb="tab"] { padding:0 .6rem; }
+}
+@media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation:none!important; transition:none!important; } }

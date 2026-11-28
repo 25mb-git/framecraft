@@ -1,0 +1,3 @@
+# Interface and bundled sample playback only; no generation runtimes.
+streamlit==1.67.0
+Pillow==13.0.0

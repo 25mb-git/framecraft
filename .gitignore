@@ -12,3 +12,15 @@ __pycache__/
 .venv-story/
 assets/
 stories/
+.venv-ci/
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+.coverage
+htmlcov/
+dist/
+
+.venv-preview/

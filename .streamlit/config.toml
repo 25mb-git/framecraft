@@ -4,5 +4,5 @@ maxUploadSize = 20
 [browser]
 gatherUsageStats = false
 [theme]
-primaryColor = "#9075F5"
+primaryColor = "#6254E8"
 font = "sans serif"

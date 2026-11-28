@@ -1,7 +1,7 @@
 [project]
-name = "local-storytelling-studio"
+name = "framecraft"
 version = "0.1.0"
-description = "Private image-to-video and narration studio for Apple silicon"
+description = "Local character-driven scene and storytelling studio for Apple silicon"
 requires-python = ">=3.12,<3.13"
 
 [tool.ruff]
