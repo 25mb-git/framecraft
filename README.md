@@ -2,6 +2,8 @@
 
 A local Mac app for making short films from character photos.
 
+By [Millie Bay](https://github.com/25mb-git), a Computer Science Specialist student at the University of Toronto.
+
 ![Framecraft studio](docs/images/studio.png)
 
 [Watch an example](demo_assets/tokyo-story.mp4) · [Setup guide](docs/SETUP.md) · [Architecture](docs/ARCHITECTURE.md)
