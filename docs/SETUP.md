@@ -1,6 +1,6 @@
 # Setup and troubleshooting
 
-Framecraft runs inference on Apple silicon macOS. The UI and fake-worker tests can run without model weights, but Linux CI is not an inference environment.
+To generate scenes and videos, you need an Apple silicon Mac. You can also preview the interface before downloading the models.
 
 ## Install
 

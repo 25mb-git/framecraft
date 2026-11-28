@@ -27,9 +27,9 @@ The device lock is shared across browser sessions and job types. The worker owns
 
 `assets/cast/` stores user references, `stories/` stores drafts/scenes/films, and `outputs/` stores photo-motion clips and speech studies. These, models, benchmarks, and virtual environments are ignored by git. `demo_assets/` is a separate, deliberately curated example folder, not an automatic copy of user outputs.
 
-## Validation boundaries
+## Testing
 
-Unit and AppTest checks use temporary data and fake model workers. FFmpeg assembly is exercised with generated test media. This is suitable for CPU CI. Real MLX inference needs the model environments, weights, and an Apple silicon Mac; the CI workflow makes no claim to cover it.
+Automated tests use temporary files and stand-ins for the models to check the interface, saved projects, cancellation, and recovery. They also join real test clips with FFmpeg. Actual model generation is tested separately on an Apple silicon Mac with the models installed.
 
 ## Drawing and named characters
 

@@ -52,8 +52,8 @@ Each named character can have several selected views, with up to six references 
 | --- | --- |
 | [FLUX.2 Klein 4B Q4](https://huggingface.co/mflux-community/flux2-klein-4b-mflux-q4) | Create new scene images from character and setting references |
 | [LTX 2.3 distilled Q4](https://huggingface.co/dgrauet/ltx-2.3-mlx-q4) | Animate the approved scene image |
-| [Gemma 3 12B 4-bit](https://huggingface.co/mlx-community/gemma-3-12b-it-4bit) | Encode text for LTX locally; this is not the Gemini API |
-| [Kokoro 82M bf16](https://huggingface.co/mlx-community/Kokoro-82M-bf16) | Generate English voiceover |
+| [Gemma 3 12B 4-bit](https://huggingface.co/mlx-community/gemma-3-12b-it-4bit) | Help LTX understand the prompt, running locally on the Mac |
+| [Kokoro 82M bf16](https://huggingface.co/mlx-community/Kokoro-82M-bf16) | Read English narration aloud |
 | [Qwen3 4B Instruct 2507 4-bit](https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit) | Plan editable multi-scene stories |
 | [U²-Net](https://github.com/xuebinqin/U-2-Net) | Remove reference-image backgrounds |
 
@@ -71,13 +71,13 @@ Each named character can have several selected views, with up to six references 
 | `docs/` | Setup, architecture, workflow details, and sharing notes |
 | `demo_assets/` | Small curated examples, with [provenance](demo_assets/README.md) |
 
-Models, virtual environments, uploads, and generated user projects are excluded from git. Separate worker processes release model memory between stages; matching completed stages can be reused after interruption.
+Models, uploads, and saved projects stay out of git. The app runs one model at a time to save memory and can reuse completed work after an interruption.
 
 ## Current limits and checks
 
 Start with short 512 × 320 scenes. Character count, fine details, and motion can vary. Narration is voiceover, not lip-sync; overlong speech must be shortened before its video renders.
 
-CPU tests use fake model workers and real FFmpeg assembly. They cover approval, cancellation, validation, and recovery, but do not test GPU inference. Actual model runs were checked separately on the test Mac; [benchmark notes](docs/REFERENCE.md) record those settings and results.
+Automated tests check the app controls, saved projects, cancellation, and video assembly. Video generation was also tested on the Mac; see the [test results](docs/REFERENCE.md).
 
 [Contributing and tests](CONTRIBUTING.md) · [Sharing checklist](docs/SHARING.md)
 
