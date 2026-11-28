@@ -7,6 +7,8 @@ class SharingTests(unittest.TestCase):
         for name in [
             "app.py",
             "docs/SETUP.md",
+            "docs/images/studio.png",
+            ".streamlit/config.toml",
             ".github/workflows/cpu-checks.yml",
             "demo_assets/tokyo-grape.webp",
         ]:
@@ -18,6 +20,10 @@ class SharingTests(unittest.TestCase):
             "models/model.safetensors",
             "demo_assets/upload.png",
             "docs/.env.secret",
+            "docs/images/private.png",
+            ".streamlit/secrets.toml",
+            ".streamlit/secrets.local.toml",
+            ".streamlit/other.toml",
             "../README.md",
         ]:
             self.assertFalse(allowed_path(name), name)
@@ -31,3 +37,9 @@ class SharingTests(unittest.TestCase):
     def test_size_and_symlinks_are_rejected(self):
         self.assertTrue(check_file("README.md", b"x" * (2 * 1024 * 1024 + 1)))
         self.assertTrue(check_file("README.md", b"target", mode="120000"))
+
+    def test_streamlit_secrets_rejected_without_credential_signature(self):
+        data = b'[database]\npassword = "ordinary-example-password"\n'
+        findings = check_file(".streamlit/secrets.toml", data)
+        self.assertTrue(any("outside the sharing allowlist" in finding for finding in findings))
+        self.assertFalse(any("signature" in finding for finding in findings))

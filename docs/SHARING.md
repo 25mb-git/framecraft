@@ -1,10 +1,10 @@
 # Sharing Framecraft
 
-The intended public project is `25mb-git/framecraft`. Publication and authentication are separate from preparing this source tree. No repository secret or token belongs in a committed file.
+The project repository is `25mb-git/framecraft`. The sharing audit checks tracked files and optional git history before export. `.streamlit/secrets.toml` and other local secrets are excluded.
 
 ## What belongs in git
 
-Source, tests, explicit dependency/setup manifests, documentation, and the small curated synthetic example in `demo_assets/`. Do **not** commit model weights, virtual environments, user uploads, generated personal projects, logs containing prompts, or local credential files.
+Source, tests, explicit dependency/setup manifests, documentation, the small curated synthetic example in `demo_assets/`, and the reviewed interface screenshot at `docs/images/studio.png`. Do **not** commit model weights, virtual environments, user uploads, generated personal projects, logs containing prompts, or local credential files.
 
 Run the local audit before sharing:
 

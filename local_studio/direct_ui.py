@@ -18,7 +18,7 @@ def render_new_scene():
     st.session_state["direct_controls_busy"] = busy
     st.subheader("Your characters. A different scene.")
     st.caption(
-        "Extract and review your characters, create a genuinely new scene, then animate the preview you approve. The original photo's background and poses are not the target."
+        "Use your photos as references for a new scene. Review the image before animating it."
     )
     with st.expander(
         "Create a new scene",

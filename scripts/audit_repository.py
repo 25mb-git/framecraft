@@ -51,8 +51,10 @@ def allowed_path(name):
     path = PurePosixPath(name)
     if path.is_absolute() or ".." in path.parts:
         return False
-    if name in ROOT_FILES:
+    if name in ROOT_FILES or name == "docs/images/studio.png":
         return True
+    if path.parts[0] == ".streamlit":
+        return name == ".streamlit/config.toml"
     if len(path.parts) < 2 or path.parts[0] not in DIRECTORIES:
         return False
     if path.parts[0] == "demo_assets":

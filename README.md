@@ -2,7 +2,9 @@
 
 **Make short films from character photos.** Runs locally on Apple silicon.
 
-![A locally generated grape character exploring Tokyo](demo_assets/tokyo-grape.webp)
+![Framecraft studio interface](docs/images/studio.png)
+
+[Watch the short local example](demo_assets/tokyo-story.mp4) · [Example image and provenance](demo_assets/README.md)
 
 Bring a character or group into a new setting, inspect the generated scene, and animate the image you approve. Add a short voiceover or build a multi-scene story. After setup, inference runs on your Mac—no hosted AI service or API key.
 
@@ -22,8 +24,6 @@ The Studio workflow requires you to approve the actual generated preview before 
 ## Run locally
 
 **Requires:** Apple silicon macOS, Python **3.12**, FFmpeg, internet for setup, and at least **50 GB free storage** for the full model set and outputs. Tested on an **M4 Pro with 24 GB unified memory**. Other hardware configurations are not validated.
-
-The intended public repository is `25mb-git/framecraft`. Once published:
 
 ```bash
 git clone https://github.com/25mb-git/framecraft.git
@@ -60,7 +60,7 @@ You can explore the interface and play the bundled example in **About & setup** 
 4. Preview the new scene. Refine the prompt or seed until the image is right.
 5. Approve that preview and animate it. Optional narration must fit the clip; overlong speech is rejected rather than cut off.
 
-Start with one short 512 × 320 scene. The bundled image above is a **synthetic example**, not output generated live by the welcome screen. No private uploads or model weights are included. [Example provenance](demo_assets/README.md)
+Start with one short 512 × 320 scene. The welcome image is a **synthetic example**, not output generated live by the welcome screen. No private uploads or model weights are included. [Example provenance](demo_assets/README.md)
 
 ## How it works
 

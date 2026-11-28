@@ -24,3 +24,6 @@ htmlcov/
 dist/
 
 .venv-preview/
+
+.streamlit/secrets.toml
+.streamlit/secrets.*
