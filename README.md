@@ -4,8 +4,6 @@ Make short films from character photos.
 
 [**Try Framecraft in your browser**](https://my.mora-aldebaran.ts.net:8443) — no installation needed. The public demo runs on a Mac mini; upload your references, review a scene preview, and animate it.
 
-By [Millie Bay](https://github.com/25mb-git), a Computer Science Specialist student at the University of Toronto.
-
 ![Framecraft studio](docs/images/studio.png)
 
 [Watch an example](demo_assets/tokyo-story.mp4) · [Setup guide](docs/SETUP.md)
