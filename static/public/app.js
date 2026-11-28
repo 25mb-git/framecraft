@@ -1,10 +1,10 @@
 import mountSelector from '/assets/canvas.js';
 const $=selector=>document.querySelector(selector);
-let csrf='', tasks=[], refs=[], setting=null, busy=false, loading=false, uploadVersion=0;
+let csrf='', tasks=[], refs=[], setting=null, busy=false, loading=false, uploadVersion=0, settingVersion=0, refsLoading=false, settingLoading=false;
 const [canvasHTML,canvasCSS]=await Promise.all(['/assets/canvas.html','/assets/canvas.css'].map(url=>fetch(url).then(r=>r.text())));
 function message(text,error=false){$('#message').textContent=text;$('#message').className=error?'error':'';}
 async function api(url,data){const response=await fetch(url,{method:data===undefined?'GET':'POST',headers:data===undefined?{}:{'Content-Type':'application/json','X-Framecraft-CSRF':csrf},body:data===undefined?undefined:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw new Error(result.error||'Request failed. Please try again.');return result;}
-function ready(){ $('#preview').disabled=loading||busy||!csrf||!refs.length||refs.some(r=>!r||r.selection.dirty||r.selection.regions.length!==1)||!$('#description').value.trim()||!$('#prompt').value.trim(); }
+function ready(){ $('#preview').disabled=loading||refsLoading||settingLoading||busy||!csrf||!refs.length||refs.some(r=>!r||r.selection.dirty||r.selection.regions.length!==1)||!$('#description').value.trim()||!$('#prompt').value.trim(); }
 async function loadImage(file){
  if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>2*1024*1024)throw new Error('Choose a PNG, JPEG, or WebP smaller than 2 MB.');
  const bitmap=await createImageBitmap(file);if(bitmap.width*bitmap.height>4000000){bitmap.close();throw new Error('Use images with at most four million pixels.');}
@@ -13,11 +13,11 @@ async function loadImage(file){
 }
 $('#references').onchange=async event=>{
  const version=++uploadVersion;
- refs=[];$('#selectors').replaceChildren();loading=true;ready();
- const files=[...event.target.files];if(!files.length||files.length>2){message('Choose one or two character photos.',true);loading=false;ready();return;}
+ refs=[];$('#selectors').replaceChildren();refsLoading=true;ready();
+ const files=[...event.target.files];if(!files.length||files.length>2){message('Choose one or two character photos.',true);refsLoading=false;ready();return;}
  try{for(const [index,file] of files.entries()){
   const encoded=await loadImage(file);if(version!==uploadVersion)return;
-  const digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(encoded)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+  const digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(encoded)))].map(b=>b.toString(16).padStart(2,'0')).join('');if(version!==uploadVersion)return;
   const ref={image:encoded,selection:{source_hash:digest,regions:[{character:0,kind:'box',points:[[0,0],[1,1]]}],dirty:false}};refs.push(ref);
   const host=document.createElement('div');host.className='selection-host';const root=host.attachShadow({mode:'open'});root.innerHTML=canvasHTML;const style=document.createElement('style');style.textContent=canvasCSS;root.append(style);$('#selectors').append(host);
   const data={source_hash:digest,image:'data:image/png;base64,'+encoded,characters:['Reference '+(index+1)],selection:ref.selection,disabled:false};
@@ -25,9 +25,9 @@ $('#references').onchange=async event=>{
   const precise=document.createElement('details');precise.className='precision';const summary=document.createElement('summary');summary.textContent='Keyboard alternative: precise box';precise.append(summary);
   const inputs=[];for(const [label,value] of [['Left',0],['Top',0],['Right',1],['Bottom',1]]){const wrapper=document.createElement('label');wrapper.textContent=label+' ';const input=document.createElement('input');input.type='number';input.min=0;input.max=1;input.step=.01;input.value=value;input.oninput=()=>{ref.selection.dirty=true;ready();};wrapper.append(input);precise.append(wrapper);inputs.push(input);}
   const apply=document.createElement('button');apply.textContent='Apply precise box';apply.onclick=()=>{const [l,t,r,b]=inputs.map(i=>Number(i.value));if(![l,t,r,b].every(n=>Number.isFinite(n)&&n>=0&&n<=1)||l>=r||t>=b){message('Use a box with left < right and top < bottom, within 0–1.',true);return;}ref.selection={source_hash:digest,dirty:false,regions:[{character:0,kind:'box',points:[[l,t],[r,b]]}]};if(dispose)dispose();root._framecraftSelection=null;dispose=mountSelector({data:{...data,selection:ref.selection},parentElement:root,setStateValue:(key,value)=>{ref.selection=value;ready();}});ready();};precise.append(apply);$('#selectors').append(precise);
- }message('References ready. Apply any selection changes before creating the preview.');}catch(error){refs=[];message(error.message,true);}finally{if(version===uploadVersion){loading=false;ready();}}
+ }message('References ready. Apply any selection changes before creating the preview.');}catch(error){if(version===uploadVersion){refs=[];$('#selectors').replaceChildren();message(error.message,true);}}finally{if(version===uploadVersion){refsLoading=false;ready();}}
 };
-$('#setting').onchange=async event=>{setting=null;loading=true;ready();try{if(event.target.files[0])setting=await loadImage(event.target.files[0]);}catch(error){event.target.value='';message(error.message,true);}finally{loading=false;ready();}};
+$('#setting').onchange=async event=>{const version=++settingVersion;setting=null;settingLoading=true;ready();try{const encoded=event.target.files[0]?await loadImage(event.target.files[0]):null;if(version===settingVersion)setting=encoded;}catch(error){if(version===settingVersion){event.target.value='';message(error.message,true);}}finally{if(version===settingVersion){settingLoading=false;ready();}}};
 for(const field of ['#description','#prompt'])$(field).oninput=ready;
 $('#preview').onclick=async()=>{loading=true;ready();try{const result=await api('/api/preview',{references:refs.map(ref=>({image:ref.image,region:ref.selection.regions[0]})),settings:setting?[setting]:[],description:$('#description').value,prompt:$('#prompt').value,narration:$('#narration').value});tasks.unshift({id:result.id});message('Your scene is in the queue.');await update();}catch(error){message(error.message,true);}finally{loading=false;ready();render();}};
 async function act(id,action){loading=true;ready();render();try{const result=await api('/api/tasks/'+id+'/'+action,{});if(result.id)tasks.unshift({id:result.id});await update();}catch(error){message(error.message,true);}finally{loading=false;ready();render();}}

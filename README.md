@@ -1,6 +1,8 @@
 # Framecraft
 
-A local Mac app for making short films from character photos.
+Make short films from character photos.
+
+[**Try Framecraft in your browser**](https://my.mora-aldebaran.ts.net:8443) — no installation needed. The public demo runs on a Mac mini; upload your references, review a scene preview, and animate it.
 
 By [Millie Bay](https://github.com/25mb-git), a Computer Science Specialist student at the University of Toronto.
 
@@ -30,6 +32,9 @@ Photo motion is a separate option for animating an existing image while generall
 A separate browser interface supports photo selections, scene previews, and approved three-second videos. It runs on the host Mac, keeps visitor sessions separate from the private studio, and expires uploads and results after 24 hours. [Hosting instructions](docs/SETUP.md#public-demo-hosting).
 
 ## Run locally
+
+<details>
+<summary>Install or launch the full Mac app</summary>
 
 ### Already installed on this Mac
 
@@ -62,6 +67,8 @@ Open **http://127.0.0.1:8503**. On later runs, open the cloned folder and run `.
 For a [lightweight interface preview](docs/SETUP.md#preview-without-models), install only the UI dependencies. You can browse the studio and play the bundled example without downloading models; generating new media requires the full setup.
 
 Each named character can have several selected views, with up to six references total including setting images. Freehand selections mask out the area outside the outline; they are not just rectangular crops. Precise box sliders remain available as a keyboard alternative.
+
+</details>
 
 ## Models
 

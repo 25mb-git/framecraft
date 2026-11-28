@@ -237,3 +237,19 @@ class PublicTests(unittest.TestCase):
         service._run_task(service.owned_task(self.owner, task))
         self.assertEqual(service.status(self.owner, task)["status"], "complete")
         self.assertEqual(self.client.get("/api/tasks/" + task + "/media").status_code, 200)
+
+
+class BrowserUploadTests(unittest.TestCase):
+    def test_deferred_upload_ordering(self):
+        import shutil
+        import subprocess
+
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js is needed for browser upload handler tests")
+        subprocess.run(
+            [node, str(Path(__file__).with_name("public_uploads.js"))],
+            check=True,
+            timeout=15,
+            capture_output=True,
+        )
