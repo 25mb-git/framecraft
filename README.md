@@ -71,7 +71,7 @@ Each named character can have several selected views, with up to six references 
 | `docs/` | Setup, architecture, workflow details, and sharing notes |
 | `demo_assets/` | Small curated examples, with [provenance](demo_assets/README.md) |
 
-Models, uploads, and saved projects stay out of git. The app runs one model at a time to save memory and can reuse completed work after an interruption.
+Models, uploads, and saved projects stay out of git. The app frees memory between generation steps and can reuse completed work after an interruption.
 
 ## Current limits and checks
 
