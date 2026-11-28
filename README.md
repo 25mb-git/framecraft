@@ -1,29 +1,31 @@
 # Framecraft
 
-**Make short films from character photos.** Runs locally on Apple silicon.
+A local Mac app for making short films from character photos.
 
-![Framecraft studio interface](docs/images/studio.png)
+![Framecraft studio](docs/images/studio.png)
 
-[Watch the short local example](demo_assets/tokyo-story.mp4) · [Example image and provenance](demo_assets/README.md)
+[Watch an example](demo_assets/tokyo-story.mp4) · [Setup guide](docs/SETUP.md) · [Architecture](docs/ARCHITECTURE.md)
 
-Bring a character or group into a new setting, inspect the generated scene, and animate the image you approve. Add a short voiceover or build a multi-scene story. After setup, inference runs on your Mac—no hosted AI service or API key.
+Upload a character or group, describe a new setting and action, and review the generated scene before animating it. Add narration or build a story across several scenes. References, drafts, previews, and finished films stay on your Mac.
 
-Framecraft integrates existing local models with a Streamlit studio, persistent projects, preview approval, cancellation, and resumable rendering.
+## From hosted APIs to local models
 
-## What you can make
+The project began as a storytelling prototype using hosted services, including OpenAI and Gemini. Framecraft is the local version: scene generation, story planning, animation, and narration run on Apple silicon after the models are downloaded. It does not require a hosted AI account or per-generation API payment.
 
-| Workflow | Use it for |
-| --- | --- |
-| **Studio** | 1–4 character references plus up to 2 setting references → extraction and crop review → a new scene image → approved animation |
-| **Story film** | A saved cast and an idea → editable local storyboard → scene images → narrated multi-scene MP4 |
-| **Photo motion** | Animate an existing image while generally retaining its original scene/background |
-| **Library** | Play and download saved clips; story films also remain in their saved-story workspace |
+The main design choice is to separate scene creation from animation. You can check the characters and setting before spending time on video generation, and resume completed stages when a render is interrupted.
 
-The Studio workflow requires you to approve the actual generated preview before animation. There is no slideshow fallback. Character count, details, and motion can vary; speech is voiceover, not lip-sync.
+## Workflow
+
+1. **Prepare references.** Upload up to four character images and two setting images. Crop individual characters or keep a group, then review background extraction.
+2. **Create a scene.** Describe the action and location. Generate a preview and adjust the direction or seed if needed.
+3. **Approve and animate.** Animate the exact preview you approved, with optional short narration.
+4. **Build a story.** Use Story film for an editable storyboard and a sequence of narrated scenes.
+
+Photo motion is a separate option for animating an existing image while generally keeping its original setting. Library holds saved clips; story projects remain available in their workspace.
 
 ## Run locally
 
-**Requires:** Apple silicon macOS, Python **3.12**, FFmpeg, internet for setup, and at least **50 GB free storage** for the full model set and outputs. Tested on an **M4 Pro with 24 GB unified memory**. Other hardware configurations are not validated.
+Requires **Apple silicon macOS, Python 3.12, FFmpeg**, and at least **50 GB free storage** for the full model set and outputs. Tested on an **M4 Pro with 24 GB unified memory**.
 
 ```bash
 git clone https://github.com/25mb-git/framecraft.git
@@ -36,62 +38,43 @@ brew install python@3.12 ffmpeg
 ./scripts/run.sh
 ```
 
-Open **http://127.0.0.1:8503**. On later runs, only `./scripts/run.sh` is needed; `Launch Studio.command` also works from Finder. Stop with Control-C. The existing installation can still be run from its current directory.
+Open **http://127.0.0.1:8503**. After setup, launch with `./scripts/run.sh` or double-click `Launch Studio.command`. The same launcher works from the existing project directory.
 
-Model downloads are explicit, separate setup steps. The app starts without weights, but generation requires the corresponding models. [Setup and troubleshooting](docs/SETUP.md)
+For a [lightweight interface preview](docs/SETUP.md#preview-without-models), install only the UI dependencies. You can browse the studio and play the bundled example without downloading models; generating new media requires the full setup.
 
-## Preview the interface without models
+## Models
 
-To browse the interface without downloading models, install the UI dependencies in a separate environment:
+| Model | Role |
+| --- | --- |
+| [FLUX.2 Klein 4B Q4](https://huggingface.co/mflux-community/flux2-klein-4b-mflux-q4) | Create new scene images from character and setting references |
+| [LTX 2.3 distilled Q4](https://huggingface.co/dgrauet/ltx-2.3-mlx-q4) | Animate the approved scene image |
+| [Gemma 3 12B 4-bit](https://huggingface.co/mlx-community/gemma-3-12b-it-4bit) | Encode text for LTX locally; this is not the Gemini API |
+| [Kokoro 82M bf16](https://huggingface.co/mlx-community/Kokoro-82M-bf16) | Generate English voiceover |
+| [Qwen3 4B Instruct 2507 4-bit](https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit) | Plan editable multi-scene stories |
+| [U²-Net](https://github.com/xuebinqin/U-2-Net) | Remove reference-image backgrounds |
 
-```bash
-python3.12 -m venv .venv-preview
-.venv-preview/bin/python -m pip install -r requirements-preview.txt
-.venv-preview/bin/streamlit run app.py --server.address 127.0.0.1 --server.port 8503
-```
+[MLX](https://github.com/ml-explore/mlx) is the Apple silicon runtime. The application uses [MFLUX](https://github.com/filipstrand/mflux), [LTX-2-MLX](https://github.com/dgrauet/ltx-2-mlx), [MLX Audio](https://github.com/Neywa-Labs/mlx-audio), [MLX LM](https://github.com/ml-explore/mlx-lm), [rembg](https://github.com/danielgatis/rembg), [Streamlit](https://streamlit.io/), and [FFmpeg](https://ffmpeg.org/). Model revisions and terms are linked in the [setup guide](docs/SETUP.md).
 
-You can explore the interface and play the bundled example in **About & setup** without downloading model weights. The example is pre-rendered; this path cannot generate new scenes or videos. Full generation requires the Apple silicon setup above.
+## Repository layout
 
-## A first scene
+| Path | Contents |
+| --- | --- |
+| `app.py` | Streamlit entry point |
+| `local_studio/` | UI, project storage, workers, model commands, and media validation |
+| `scripts/` | Setup, model downloads, launcher, and sharing audit |
+| `tests/` | Application, recovery, approval, and media tests |
+| `static/` | Studio styling |
+| `docs/` | Setup, architecture, workflow details, and sharing notes |
+| `demo_assets/` | Small curated examples, with [provenance](demo_assets/README.md) |
 
-1. Open **Studio**. Add your character photos, select one character or a group, and crop if necessary.
-2. Describe the identity to keep and the new action/location. Optional setting photos help guide the environment.
-3. Extract backgrounds and inspect the results. Explicitly choose extracted references or original crops.
-4. Preview the new scene. Refine the prompt or seed until the image is right.
-5. Approve that preview and animate it. Optional narration must fit the clip; overlong speech is rejected rather than cut off.
+Models, virtual environments, uploads, and generated user projects are excluded from git. Separate worker processes release model memory between stages; matching completed stages can be reused after interruption.
 
-Start with one short 512 × 320 scene. The welcome image is a **synthetic example**, not output generated live by the welcome screen. No private uploads or model weights are included. [Example provenance](demo_assets/README.md)
+## Current limits and checks
 
-## How it works
+Start with short 512 × 320 scenes. Character count, fine details, and motion can vary. Narration is voiceover, not lip-sync; overlong speech must be shortened before its video renders.
 
-```text
-References → crop / U²-Net extraction → FLUX.2 scene image
-                                             ↓ approval
-                                  LTX animation + Kokoro narration → MP4
+CPU tests use fake model workers and real FFmpeg assembly. They cover approval, cancellation, validation, and recovery, but do not test GPU inference. Actual model runs were checked separately on the test Mac; [benchmark notes](docs/REFERENCE.md) record those settings and results.
 
-Multi-scene story: Qwen storyboard → sequential scene pipeline → FFmpeg assembly
-```
+[Contributing and tests](CONTRIBUTING.md) · [Sharing checklist](docs/SHARING.md)
 
-Separate workers release model memory between stages. Projects persist locally; input hashes and media validation allow completed stages to be reused after interruption. Streamlit serves only on localhost, usage telemetry is disabled, and model workers use local paths and offline settings.
-
-[Architecture](docs/ARCHITECTURE.md) · [Full workflow and benchmark notes](docs/REFERENCE.md)
-
-## Validation and scope
-
-- Local tests cover draft validation, reference roles, crops, preview approval, cancellation, cache invalidation, resume, UI rendering, and real FFmpeg assembly with fake model workers.
-- Actual model runs were separately checked on the test Mac. One 73-frame, 512 × 320 LTX clip took 94.26 seconds including loading; scene-image generation varies with references. These are examples, not promised render times.
-- CPU CI does **not** download or run models, or validate Metal/GPU inference. Short clips and scene assembly are supported; high-resolution long films and lip-sync are not.
-
-## Contribute and share
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md) for CPU checks and a clear separation between mocked pipeline tests and actual model testing. Read [docs/SHARING.md](docs/SHARING.md) before exporting or publishing. Models, uploads, virtual environments, and user projects stay out of git.
-
-A source-code license has not yet been selected. Public availability alone does not grant a license; model and dependency terms also apply independently.
-
-## Built with
-
-Development was AI-assisted. Framecraft integrates the existing models below; it does not train a new foundation model.
-
-[Streamlit](https://streamlit.io/) · [MLX](https://github.com/ml-explore/mlx) · [MFLUX / FLUX.2](https://github.com/filipstrand/mflux) · [LTX-2-MLX](https://github.com/dgrauet/ltx-2-mlx) · [MLX Audio / Kokoro](https://github.com/Neywa-Labs/mlx-audio) · [MLX LM / Qwen](https://github.com/ml-explore/mlx-lm) · [rembg / U²-Net](https://github.com/danielgatis/rembg) · [FFmpeg](https://ffmpeg.org/)
-
-Pinned revisions and model-card links are documented in [SETUP.md](docs/SETUP.md) and the download scripts.
+A source-code license has not yet been selected. Upstream model and dependency terms apply separately.

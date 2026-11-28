@@ -1,6 +1,6 @@
 # Architecture
 
-Framecraft is a local integration and workflow application, not a newly trained model. The interface separates scene approval from animation so a user can inspect the setting and characters before spending time on video inference.
+Framecraft runs scene creation, animation, and narration as separate local stages. The interface separates scene approval from animation so a user can inspect the setting and characters before starting video inference.
 
 | Layer | Responsibility |
 | --- | --- |

@@ -18,6 +18,18 @@ Two isolated environments keep the tested LTX/speech stack separate from the sce
 
 The launch script uses absolute project-relative paths and localhost port **8503**. The double-click launcher uses the same script. No API credentials or `.env` file are required.
 
+## Preview without models
+
+From the repository root, install only the interface dependencies:
+
+```bash
+python3.12 -m venv .venv-preview
+.venv-preview/bin/python -m pip install -r requirements-preview.txt
+.venv-preview/bin/streamlit run app.py --server.address 127.0.0.1 --server.port 8503
+```
+
+This opens the studio and the pre-rendered example in **About & setup**. It does not generate new scenes or video. Use the full setup above for model inference.
+
 ## Model inventory
 
 | Capability | Local folder | Source |
