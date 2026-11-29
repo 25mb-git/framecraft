@@ -82,6 +82,6 @@ Visitors can add one or two photos together or one at a time, plus one setting i
 
 Visitor workspaces and queue state live in ignored `public_data/`; `FRAMECRAFT_PUBLIC_DATA` can choose another separate directory. Sessions expire after 24 hours; a background cleanup runs every minute and waits for any active worker to stop before deleting its files. Keep the browser cookie to revisit results.
 
-Each visitor gets four generation requests per hour, including at most one video. The whole demo allows twelve requests and four videos per hour, at most four pending/active jobs, forty sessions, and a 512 MB storage admission budget. Failed or cancelled requests still count. The queue shares the private studio's render lock, so local and public models do not run concurrently. Each worker command has a ten-minute timeout; jobs waiting for the studio have a fifteen-minute deadline.
+There are no hourly request limits. The demo allows at most four pending/active jobs, forty sessions, and a 512 MB storage admission budget. The queue shares the private studio's render lock, so local and public models do not run concurrently. Each worker command has a ten-minute timeout; jobs waiting for the studio have a fifteen-minute deadline.
 
-Photo preparation allows 24 attempts per visitor and 120 globally per hour, including invalid uploads. One image converts at a time, with a 30-second upload deadline and a 20-second conversion timeout. Raw uploads are not saved; generation receives normalized PNGs no larger than 2 MB.
+One image converts at a time, with a 30-second upload deadline and a 20-second conversion timeout. Raw uploads are not saved; generation receives normalized PNGs no larger than 2 MB.

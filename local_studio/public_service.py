@@ -1,4 +1,4 @@
-"""Bounded public-demo queue with persistent quotas and private visitor workspaces."""
+"""Bounded public-demo queue with private visitor workspaces."""
 
 import atexit
 import base64
@@ -88,25 +88,9 @@ class PublicService:
         finally:
             db.close()
 
-    def _quota(self, db, bucket, limit):
-        now = self.clock()
-        count = db.execute(
-            "SELECT COUNT(*) FROM events WHERE bucket=? AND occurred>?", (bucket, now - 3600)
-        ).fetchone()[0]
-        if count >= limit:
-            raise PublicError("The demo has reached its hourly limit. Please try again later.", 429)
-        db.execute("INSERT INTO events VALUES (?,?)", (bucket, now))
-
     def begin_conversion(self, owner):
         if not self.conversion_slot.acquire(blocking=False):
             raise PublicError("Another photo is being prepared. Please try again shortly.", 429)
-        try:
-            with self.lock, self.db() as db:
-                self._quota(db, "photo_" + owner, 24)
-                self._quota(db, "all_photos", 120)
-        except Exception:
-            self.conversion_slot.release()
-            raise
 
     def new_session(self):
         now = self.clock()
@@ -118,7 +102,6 @@ class PublicService:
         with self.lock, self.db() as db:
             if db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] >= MAX_SESSIONS:
                 raise PublicError("The demo is full right now. Please return later.", 429)
-            self._quota(db, "new_sessions", 60)
             db.execute(
                 "INSERT INTO sessions VALUES (?,?,?,?,?)",
                 (identifier, hashlib.sha256(token.encode()).hexdigest(), csrf, now, now + TTL),
@@ -171,17 +154,12 @@ class PublicService:
             raise PublicError("Your upload is still being prepared.", 409)
         if self._storage() + (active + 1) * 48 * 1024 * 1024 > MAX_STORAGE:
             raise PublicError("Demo storage is full. Please try again later.", 429)
-        self._quota(db, "all_jobs", 12)
-        self._quota(db, "visitor_" + owner, 4)
-        if kind == "film":
-            self._quota(db, "all_films", 4)
-            self._quota(db, "films_" + owner, 1)
 
     def create_preview(self, owner, request):
         parsed = parse_request(request)
         task = uuid.uuid4().hex
         now = self.clock()
-        # Reserve a queue slot and durable quotas before image decoding/writing.
+        # Reserve a queue slot before image decoding/writing.
         with self.lock, self.db() as db:
             self._admit(db, owner, "images")
             db.execute(

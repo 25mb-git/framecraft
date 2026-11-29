@@ -98,28 +98,33 @@ class PublicTests(unittest.TestCase):
             for flag in ["secure", "httponly", "samesite=strict"]:
                 self.assertIn(flag, cookie)
 
-    def test_quotas_persist_and_failed_uploads_are_charged(self):
-        for _ in range(4):
-            bad = request_data()
-            bad["references"][0]["image"] = "bad"
-            self.assertEqual(
-                self.client.post("/api/preview", json=bad, headers=self.headers).status_code, 400
-            )
-        other_service = PublicService(data=Path(self.temp.name), clock=lambda: self.now)
-        self.addCleanup(other_service.close)
-        with self.assertRaises(PublicError) as caught:
-            other_service.create_preview(self.owner, request_data())
-        self.assertEqual(caught.exception.status, 429)
-        for _ in range(8):
-            _, session = self.service.new_session()
-            bad = request_data()
-            bad["references"][0]["image"] = "bad"
-            with self.assertRaises(PublicError):
-                self.service.create_preview(session["id"], bad)
-        _, fresh = self.service.new_session()
-        with self.assertRaises(PublicError) as caught:
-            self.service.create_preview(fresh["id"], request_data())
-        self.assertEqual(caught.exception.status, 429)
+    def test_old_hourly_events_do_not_limit_generation_or_sessions(self):
+        with self.service.db() as db:
+            for bucket in [
+                "all_jobs",
+                "visitor_" + self.owner,
+                "all_films",
+                "films_" + self.owner,
+                "new_sessions",
+            ]:
+                db.executemany("INSERT INTO events VALUES (?,?)", [(bucket, self.now)] * 150)
+        other = PublicService(data=Path(self.temp.name), clock=lambda: self.now)
+        self.addCleanup(other.close)
+        for _ in range(16):
+            task = other.create_preview(self.owner, request_data())
+            other.cancel(self.owner, task)
+        for _ in range(6):
+            with other.db() as db:
+                other._admit(db, self.owner, "film")
+        for _ in range(65):
+            _, session = other.new_session()
+            with other.db() as db:
+                db.execute("DELETE FROM sessions WHERE id=?", (session["id"],))
+        for _ in range(39):
+            other.new_session()
+        with self.assertRaises(PublicError) as error:
+            other.new_session()
+        self.assertEqual(error.exception.status, 429)
 
     def test_queue_capacity_cleanup_and_cancelled_active_protection(self):
         first = self.preview()
@@ -186,6 +191,10 @@ class PublicTests(unittest.TestCase):
         animation = self.service.animate(self.owner, task)
         self.assertEqual(self.service.owned_task(self.owner, animation)["kind"], "film")
         self.assertTrue(store.load(draft["id"])["approved_preview"])
+        self.service.cancel(self.owner, animation)
+        for _ in range(5):
+            repeated = self.service.animate(self.owner, task)
+            self.service.cancel(self.owner, repeated)
         Image.new("RGB", (512, 320), "green").save(preview)
         self.assertEqual(self.client.get("/api/tasks/" + task + "/media").status_code, 404)
         with self.assertRaises(PublicError):

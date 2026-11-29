@@ -8,7 +8,7 @@ from pillow_heif import register_heif_opener
 from starlette.testclient import TestClient
 from local_studio.photo_prepare import prepare
 from local_studio.public_app import create_app
-from local_studio.public_service import PublicService, PublicError
+from local_studio.public_service import PublicService
 
 
 class PhotoTests(unittest.TestCase):
@@ -104,14 +104,19 @@ class PhotoTests(unittest.TestCase):
                         429,
                     )
                     service.conversion_slot.release()
-                    for _ in range(21):
+                    for _ in range(130):
                         service.begin_conversion(owner)
                         service.conversion_slot.release()
                     recreated = PublicService(data=Path(directory))
                     try:
-                        with self.assertRaises(PublicError) as error:
-                            recreated.begin_conversion(owner)
-                        self.assertEqual(error.exception.status, 429)
+                        with recreated.db() as db:
+                            for bucket in ["photo_" + owner, "all_photos"]:
+                                db.executemany(
+                                    "INSERT INTO events VALUES (?,?)",
+                                    [(bucket, recreated.clock())] * 150,
+                                )
+                        recreated.begin_conversion(owner)
+                        recreated.conversion_slot.release()
                     finally:
                         recreated.close()
             finally:
