@@ -29,3 +29,5 @@ dist/
 .streamlit/secrets.*
 
 public_data/
+
+runtime/

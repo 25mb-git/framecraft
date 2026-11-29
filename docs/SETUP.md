@@ -85,3 +85,17 @@ Visitor workspaces and queue state live in ignored `public_data/`; `FRAMECRAFT_P
 There are no hourly request limits. The demo allows at most four pending/active jobs, forty sessions, and a 512 MB storage admission budget. The queue shares the private studio's render lock, so local and public models do not run concurrently. Each worker command has a ten-minute timeout; jobs waiting for the studio have a fifteen-minute deadline.
 
 One image converts at a time, with a 30-second upload deadline and a 20-second conversion timeout. Raw uploads are not saved; generation receives normalized PNGs no larger than 2 MB.
+
+### Optional Find characters
+
+On macOS 14 or newer, build the Apple Vision helper once with Apple Command Line Tools installed:
+
+```bash
+./scripts/setup_vision.sh
+```
+
+The executable is stored in ignored `runtime/`. No model download or cloud account is needed. If it is unavailable, manual selection still works. The helper requests CPU devices and shares the studio render lock; it cannot run alongside generation.
+
+Use Find characters on a photo, review the suggestions, and choose which ones to keep. Assign an existing name for another view of that character, or give a new character a name. Use selected characters replaces selections on that photo only; Dismiss leaves them alone. Adjust any accepted outline in Edit selections. Suggestions can merge or miss figures, so they are never applied automatically. The preview thumbnail uses the same outline or labeled box that will be applied.
+
+The authenticated finder accepts only normalized photos, runs one bounded request at a time with a 15-second timeout, and removes its temporary image afterwards. It returns up to six proposals for review; the existing three-character/six-reference limits still apply.

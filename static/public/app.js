@@ -12,7 +12,7 @@ function ready(){
  $('#character-error').textContent=duplicateNames?'Give each character a different name.':'';
  refsLoading=pendingPhotos.size>0;
  $('#photo-count').textContent=`${refs.length+pendingPhotos.size} of 2 photos${pendingPhotos.size?' · preparing…':''}`;
- const reason=!csrf?'Connecting to the studio…':loading?'Sending your request…':busy?'Your current scene is still in progress.':refsLoading||settingLoading?'Preparing your photos…':!refs.length?'Add a photo to get started.':duplicateNames?'Give each character a different name.':names.some(name=>!name)?'Name each character.':refs.some(ref=>ref.selection.dirty)?'Apply your selection changes to continue.':refs.some(ref=>!ref.selection.regions.length)?'Select a character in each photo, or remove the unused photo.':characters.some((_,index)=>!refs.some(ref=>ref.selection.regions.some(region=>region.character===index)))?'Select a region for each character, or remove an unused character.':refs.reduce((n,ref)=>n+ref.selection.regions.length,0)+(setting?1:0)>6?'Keep up to six references including the setting photo.':!$('#description').value.trim()?'Describe the details you want to keep.':!$('#prompt').value.trim()?'Describe the action and setting.':'';
+ const reason=refs.some(ref=>ref.finding)?'Finding possible characters…':refs.some(ref=>ref.reviewing)?'Use or dismiss the character suggestions.':!csrf?'Connecting to the studio…':loading?'Sending your request…':busy?'Your current scene is still in progress.':refsLoading||settingLoading?'Preparing your photos…':!refs.length?'Add a photo to get started.':duplicateNames?'Give each character a different name.':names.some(name=>!name)?'Name each character.':refs.some(ref=>ref.selection.dirty)?'Apply your selection changes to continue.':refs.some(ref=>!ref.selection.regions.length)?'Select a character in each photo, or remove the unused photo.':characters.some((_,index)=>!refs.some(ref=>ref.selection.regions.some(region=>region.character===index)))?'Select a region for each character, or remove an unused character.':refs.reduce((n,ref)=>n+ref.selection.regions.length,0)+(setting?1:0)>6?'Keep up to six references including the setting photo.':!$('#description').value.trim()?'Describe the details you want to keep.':!$('#prompt').value.trim()?'Describe the action and setting.':'';
  $('#preview').disabled=Boolean(reason);$('#preview-help').textContent=reason||'You’ll review the image before making a video.';
 }
 
@@ -31,9 +31,47 @@ function renderCharacters(){
 }
 $('#add-character').onclick=()=>{if(characters.length>=3)return;let number=1;const used=new Set(characters.map(characterKey));while(used.has(characterKey('Character '+number)))number++;characters.push('Character '+number);renderCharacters();refs.forEach(ref=>ref.remount());message('Select the new character name above the photo, draw its region, then apply selections.');ready();};
 renderCharacters();
+function selectionSnapshot(){return JSON.stringify([characters,refs.map(ref=>[ref.id,ref.selection])]);}
+function closeSuggestions(ref){if(ref.suggestionPanel)ref.suggestionPanel.remove();ref.suggestionPanel=null;ref.reviewing=false;ready();}
+function reviewSuggestions(ref,result,snapshot){
+ if(!refs.includes(ref)||snapshot!==selectionSnapshot()||result.source_hash!==ref.selection.source_hash){message('The photo or selections changed. Find characters again to review current suggestions.',true);return;}
+ closeSuggestions(ref);
+ const panel=document.createElement('div');panel.className='suggestions';ref.suggestionPanel=panel;ref.reviewing=true;
+ const heading=document.createElement('h4');heading.textContent='Review possible characters';const note=document.createElement('p');note.className='hint';note.textContent='Suggestions may merge or miss characters. Keep only the ones you want, assign their names, then adjust any outline manually.';panel.append(heading,note);
+ const rows=[],suggestedNames=new Set(characters.map(characterKey));
+ for(const [index,candidate] of result.candidates.entries()){
+  const row=document.createElement('div');row.className='suggestion-row';const image=document.createElement('img');image.src='data:image/png;base64,'+candidate.thumbnail;image.alt=candidate.label;row.append(image);
+  const controls=document.createElement('div');const keepLabel=document.createElement('label');const keep=document.createElement('input');keep.type='checkbox';keepLabel.append(keep);const keepText=document.createElement('span');keepText.textContent='Keep '+(index+1)+' · '+candidate.label;keepLabel.append(keepText);controls.append(keepLabel);
+  const assignLabel=document.createElement('label');assignLabel.textContent='Assign to';const assignment=document.createElement('select');characters.forEach((name,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=name;assignment.append(option);});const fresh=document.createElement('option');fresh.value='new';fresh.textContent='New character';assignment.append(fresh);assignment.value=index===0?'0':'new';assignLabel.append(assignment);controls.append(assignLabel);
+  let number=1;while(suggestedNames.has(characterKey('Character '+number)))number++;const suggested='Character '+number;suggestedNames.add(characterKey(suggested));
+  const nameLabel=document.createElement('label');nameLabel.textContent='New character name';const name=document.createElement('input');name.value=suggested;name.maxLength=80;nameLabel.append(name);nameLabel.hidden=assignment.value!=='new';assignment.onchange=()=>{nameLabel.hidden=assignment.value!=='new';};controls.append(nameLabel);row.append(controls);panel.append(row);rows.push({keep,assignment,name,region:candidate.region});
+ }
+ if(!rows.length){const none=document.createElement('p');none.textContent='No clear characters found. You can draw a box or outline instead.';panel.append(none);}
+ const explanation=document.createElement('p');explanation.className='hint';explanation.textContent='Using these replaces the selections on this photo only. Other photos keep their selections.';panel.append(explanation);
+ const use=document.createElement('button');use.className='primary';use.textContent='Use selected characters';use.disabled=!rows.length;
+ use.onclick=()=>{
+  if(!refs.includes(ref)||snapshot!==selectionSnapshot()){closeSuggestions(ref);message('The photo, names or selections changed. Find characters again before applying suggestions.',true);return;}
+  const selected=rows.filter(row=>row.keep.checked);if(!selected.length||selected.length>3){message('Keep one to three suggestions.',true);return;}
+  const nextNames=[...characters],regions=[],assigned=new Set();
+  for(const row of selected){let character;
+   if(row.assignment.value==='new'){const name=row.name.value.trim();if(!name||nextNames.some(existing=>characterKey(existing)===characterKey(name))||nextNames.length>=3){message('Use distinct names and at most three characters. Assign a suggestion to an existing name when it is another view.',true);return;}character=nextNames.length;nextNames.push(name);}
+   else character=Number(row.assignment.value);
+   if(!Number.isInteger(character)||character<0||character>=nextNames.length||assigned.has(character)){message('Assign each kept suggestion to a different character on this photo.',true);return;}assigned.add(character);regions.push({...row.region,character});
+  }
+  const total=regions.length+refs.filter(other=>other!==ref).reduce((n,other)=>n+other.selection.regions.length,0)+(setting?1:0);if(total>6){message('Keep up to six references including the setting photo.',true);return;}
+  characters=nextNames;ref.selection={source_hash:ref.selection.source_hash,dirty:false,regions};refs.forEach(other=>other.remount(other===ref));renderCharacters();closeSuggestions(ref);ref.editor.open=true;message('Selections applied. Open Edit selections to adjust an outline.');ready();
+ };
+ const dismiss=document.createElement('button');dismiss.textContent='Dismiss';dismiss.onclick=()=>closeSuggestions(ref);panel.append(use,dismiss);ref.card.append(panel);ready();
+}
+async function findCharacters(ref){
+ if(ref.finding)return;closeSuggestions(ref);const snapshot=selectionSnapshot();ref.finding=true;ref.findButton.disabled=true;ref.findButton.textContent='Finding characters…';ready();
+ try{const result=await api('/api/photos/suggest',{image:ref.image,source_hash:ref.selection.source_hash});reviewSuggestions(ref,result,snapshot);}catch(error){if(refs.includes(ref)&&snapshot===selectionSnapshot())message(error.message,true);}
+ finally{ref.finding=false;ref.findButton.disabled=false;ref.findButton.textContent='Find characters';ready();}
+}
+
 function mountPhoto(ref,card){
  const encoded=ref.image,digest=ref.selection.source_hash;
- const thumbnail=document.createElement('img');thumbnail.className='photo-thumbnail';thumbnail.src='data:image/png;base64,'+encoded;thumbnail.alt=ref.filename+' reference';card.append(thumbnail);
+ const thumbnail=document.createElement('img');thumbnail.className='photo-thumbnail';thumbnail.src='data:image/png;base64,'+encoded;thumbnail.alt=ref.filename+' reference';card.append(thumbnail);const find=document.createElement('button');find.type='button';find.className='find-characters';find.textContent='Find characters';find.onclick=()=>findCharacters(ref);ref.findButton=find;card.append(find);
  const editor=document.createElement('details');editor.className='photo-editor';const editorTitle=document.createElement('summary');editorTitle.textContent='Edit selections';editor.append(editorTitle);card.append(editor);ref.editor=editor;
  refs.forEach(other=>{if(other.editor)other.editor.open=false;});editor.open=true;
  editor.ontoggle=()=>{if(editor.open)refs.forEach(other=>{if(other!==ref&&other.editor)other.editor.open=false;});};

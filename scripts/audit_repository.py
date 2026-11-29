@@ -55,6 +55,7 @@ def allowed_path(name):
     if name in ROOT_FILES or name == "docs/images/studio.png":
         return True
     if name in {
+        "native/vision_proposals.swift",
         "tests/public_uploads.js",
         "static/public/index.html",
         "static/public/app.js",

@@ -9,7 +9,7 @@ async function main(){
  const $=key=>document.querySelector(key);
  const fetch=async(url,options)=>{if(url==='/api/photos/prepare'){const item=deferred();pending.set(options.body.name,item);return item.promise;}if(url==='/api/preview'){submitted=JSON.parse(options.body);return {ok:true,json:async()=>({id:'test'})};}return {ok:true,text:async()=>'',json:async()=>({csrf:'test',tasks:[]})};};
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
- const state=await new AsyncFunction('document','fetch','crypto','mountSelector','setInterval',source+'\nreturn {get refs(){return refs;},get setting(){return setting;},get refsLoading(){return refsLoading;},get settingLoading(){return settingLoading;}};')(document,fetch,require('node:crypto').webcrypto,props=>{mounts.push(props);return ()=>{};},()=>{});
+ const state=await new AsyncFunction('document','fetch','crypto','mountSelector','setInterval',source+'\nreturn {reviewSuggestions,selectionSnapshot,get refs(){return refs;},get setting(){return setting;},get refsLoading(){return refsLoading;},get settingLoading(){return settingLoading;}};')(document,fetch,require('node:crypto').webcrypto,props=>{mounts.push(props);return ()=>{};},()=>{});
  const trigger=(id,names,type='image/png')=>{const target=$(id);target.files=names.map(name=>({name,type,size:100}));return target.onchange({target});};
  const waitFor=async name=>{for(let i=0;i<100&&!pending.has(name);i++)await new Promise(r=>setImmediate(r));assert.ok(pending.has(name),name);};
  const finish=async(name,image=name)=>{await waitFor(name);pending.get(name).resolve({ok:true,json:async()=>({image})});};
@@ -42,6 +42,15 @@ async function main(){
  // A setting completion must not enable generation while an appended photo is pending.
  const last=trigger('#references',['last']);await waitFor('last');const setting=trigger('#setting',['s']);await finish('s');await setting;assert.equal($('#preview').disabled,true);await finish('last');await last;
  state.refs.slice().forEach(ref=>ref.card.children[1].onclick());const batch=trigger('#references',['batchX','batchY']);await finish('batchX');await finish('batchY');await batch;assert.deepEqual(state.refs.map(ref=>ref.filename),['batchX','batchY']);
- console.log('Append, remove, multi-character, format and upload-race regressions passed');
+ // Suggestions are review-only until explicit acceptance, and stale edits cannot be overwritten.
+ while($('#characters').children.length>1)$('#characters').children.at(-1).children[1].onclick();
+ const target=state.refs[0],other=state.refs[1],before=JSON.stringify(target.selection),otherBefore=JSON.stringify(other.selection);
+ const result={source_hash:target.selection.source_hash,candidates:[0,1,2].map(i=>({region:region(i),thumbnail:'AAAA',label:'Box suggestion'}))};
+ state.reviewSuggestions(target,result,state.selectionSnapshot());assert.equal(JSON.stringify(target.selection),before);assert.equal($('#preview').disabled,true);target.suggestionPanel.children.at(-1).onclick();assert.equal(JSON.stringify(target.selection),before);
+ state.reviewSuggestions(target,result,state.selectionSnapshot());const stalePanel=target.suggestionPanel;select(target,[region(0)],true);stalePanel.children.at(-2).onclick();assert.equal(target.selection.dirty,true);assert.match($('#message').textContent,/changed/);
+ select(target,[region(0)]);state.reviewSuggestions(target,result,state.selectionSnapshot());const panel=target.suggestionPanel;for(const row of panel.children.slice(2,5))row.children[1].children[0].children[0].checked=true;panel.children.at(-2).onclick();
+ assert.equal(target.selection.regions.length,3);assert.deepEqual(target.selection.regions.map(r=>r.character),[0,1,2]);assert.equal(JSON.stringify(other.selection),otherBefore);assert.equal($('#characters').children.length,3);assert.equal(target.reviewing,false);
+ select(target,[region(0),region(1),{...region(2),points:[[.7,0],[1,.9]]}],true);assert.equal($('#preview').disabled,true);select(target,target.selection.regions);assert.equal(target.selection.dirty,false);
+ console.log('Append, remove, multi-character, suggestions and upload-race regressions passed');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

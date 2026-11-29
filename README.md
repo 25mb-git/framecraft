@@ -27,7 +27,7 @@ Photo motion is a separate option for animating an existing image while generall
 
 ## Public demo mode
 
-A separate browser interface supports photo selections, scene previews, and approved three-second videos. It runs on the host Mac, keeps visitor sessions separate from the private studio, and expires uploads and results after 24 hours. [Hosting instructions](docs/SETUP.md#public-demo-hosting).
+The browser workspace keeps photo references beside scene previews and approved three-second videos. Find characters offers editable suggestions; review them before using them, or draw selections yourself. It runs on the host Mac, keeps visitor sessions separate from the private studio, and expires uploads and results after 24 hours. [Hosting instructions](docs/SETUP.md#public-demo-hosting).
 
 Tailscale Funnel connects the public HTTPS website to the app on the Mac mini, which generates the videos. Visitors need no Tailscale account, app, or installation. The public interface queues requests and keeps visitor sessions separate from the personal studio.
 
@@ -71,6 +71,8 @@ Each named character can have several selected views, with up to six references 
 </details>
 
 ## Models
+
+The optional public character finder uses [Apple Vision](https://developer.apple.com/documentation/vision/vngenerateforegroundinstancemaskrequest) on macOS. It suggests foreground regions and may merge or miss characters; you decide which selections to use.
 
 | Model | Role |
 | --- | --- |

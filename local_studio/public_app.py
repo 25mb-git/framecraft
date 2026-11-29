@@ -47,13 +47,13 @@ def create_app(service=None, origin=None, secure=True, start_workers=True):
                 raise PublicError("Reload this page before trying again.", 403)
         return session
 
-    async def body(request):
+    async def body(request, limit=MAX_BODY):
         if request.headers.get("content-type", "").split(";")[0] != "application/json":
             raise PublicError("Send a JSON scene request.", 415)
         length = request.headers.get("content-length")
         if length:
             try:
-                if int(length) < 0 or int(length) > MAX_BODY:
+                if int(length) < 0 or int(length) > limit:
                     raise PublicError("This upload is too large.", 413)
             except ValueError:
                 raise PublicError("Invalid request length.") from None
@@ -63,7 +63,7 @@ def create_app(service=None, origin=None, secure=True, start_workers=True):
             async with asyncio.timeout(15):
                 async for chunk in request.stream():
                     size += len(chunk)
-                    if size > MAX_BODY:
+                    if size > limit:
                         raise PublicError("This upload is too large.", 413)
                     chunks.append(chunk)
             return json.loads(b"".join(chunks))
@@ -119,6 +119,13 @@ def create_app(service=None, origin=None, secure=True, start_workers=True):
                     await process.wait()
             finally:
                 service.conversion_slot.release()
+
+    async def suggest_photo(request):
+        visitor(request, True)
+        payload = await body(request, 3 * 1024 * 1024)
+        from .photo_suggest import suggest
+
+        return JSONResponse(await suggest(service, payload))
 
     async def index(request):
         return FileResponse(ROOT / "static/public/index.html", media_type="text/html")
@@ -204,6 +211,7 @@ def create_app(service=None, origin=None, secure=True, start_workers=True):
             Route("/api/session", session),
             Route("/api/preview", preview, methods=["POST"]),
             Route("/api/photos/prepare", prepare_photo, methods=["POST"]),
+            Route("/api/photos/suggest", suggest_photo, methods=["POST"]),
             Route("/api/tasks/{task}", task),
             Route("/api/tasks/{task}/animate", animate, methods=["POST"]),
             Route("/api/tasks/{task}/cancel", cancel, methods=["POST"]),
