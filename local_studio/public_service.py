@@ -59,6 +59,7 @@ class PublicService:
         self.current_runner = None
         self.current_task = None
         self.preparing = set()
+        self.conversion_slot = threading.BoundedSemaphore(1)
         self.lock = threading.RLock()
         self.service_lock = None
         with self.db() as db:
@@ -95,6 +96,17 @@ class PublicService:
         if count >= limit:
             raise PublicError("The demo has reached its hourly limit. Please try again later.", 429)
         db.execute("INSERT INTO events VALUES (?,?)", (bucket, now))
+
+    def begin_conversion(self, owner):
+        if not self.conversion_slot.acquire(blocking=False):
+            raise PublicError("Another photo is being prepared. Please try again shortly.", 429)
+        try:
+            with self.lock, self.db() as db:
+                self._quota(db, "photo_" + owner, 24)
+                self._quota(db, "all_photos", 120)
+        except Exception:
+            self.conversion_slot.release()
+            raise
 
     def new_session(self):
         now = self.clock()

@@ -11,11 +11,11 @@ async function main() {
  const pending = new Map();
  const createImageBitmap = file => {const item=deferred();pending.set(file.name,item);return item.promise;};
  let submitted;const mounts=[];
- const fetch = async (url,options) => {if(url==='/api/preview'){submitted=JSON.parse(options.body);return {ok:true,json:async()=>({id:'test'})};}return  ({ok:true,text:async()=>'',json:async()=>({csrf:'test',tasks:[]})});};
+ const fetch = async (url,options) => {if(url==='/api/photos/prepare'){const item=deferred();pending.set(options.body.name,item);return item.promise;}if(url==='/api/preview'){submitted=JSON.parse(options.body);return {ok:true,json:async()=>({id:'test'})};}return  ({ok:true,text:async()=>'',json:async()=>({csrf:'test',tasks:[]})});};
  const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
  const state = await new AsyncFunction('document','createImageBitmap','fetch','crypto','mountSelector','setInterval', source + '\nreturn {get refs(){return refs;}, get setting(){return setting;}, get refsLoading(){return refsLoading;}, get settingLoading(){return settingLoading;}};')(document,createImageBitmap,fetch,{subtle:{digest:async()=>new Uint8Array([1]).buffer}},props=>{mounts.push(props);return ()=>{};},()=>{});
  const trigger = (id,names) => {const target=document.querySelector(id);target.files=names.map(name=>({name,type:'image/png',size:100}));return target.onchange({target});};
- const finish = name => pending.get(name).resolve({width:64+name.charCodeAt(0),height:64,close(){}});
+ const finish = name => pending.get(name).resolve({ok:true,json:async()=>({image:name})});
  const settingA=trigger('#setting',['A']);
  const settingB=trigger('#setting',['B']);
  finish('B');await settingB;const chosen=state.setting;
@@ -48,6 +48,7 @@ async function main() {
  await document.querySelector('#preview').onclick();assert.equal(submitted.references[0].regions.length,3);assert.equal(submitted.characters.length,3);
  const field=document.querySelector('#setting');field.files=[{name:'PHOTO.JPEG',type:'',size:100}];const jpeg=field.onchange({target:field});finish('PHOTO.JPEG');await jpeg;assert.ok(state.setting);
  field.files=[{name:'bad.png',type:'',size:100}];const invalid=field.onchange({target:field});pending.get('bad.png').reject(new Error('Cannot decode image'));await invalid;assert.equal(state.setting,null);
+ field.files=[{name:'iphone.HEIC',type:'image/heic',size:6*1024*1024}];const heic=field.onchange({target:field});finish('iphone.HEIC');await heic;assert.equal(state.setting,'iphone.HEIC');
  console.log('Upload race, multi-character and format regressions passed');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

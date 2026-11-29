@@ -7,12 +7,14 @@ function message(text,error=false){$('#message').textContent=text;$('#message').
 async function api(url,data){const response=await fetch(url,{method:data===undefined?'GET':'POST',headers:data===undefined?{}:{'Content-Type':'application/json','X-Framecraft-CSRF':csrf},body:data===undefined?undefined:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw new Error(result.error||'Request failed. Please try again.');return result;}
 function ready(){ $('#preview').disabled=loading||refsLoading||settingLoading||busy||!csrf||!refs.length||refs.some(r=>!r||r.selection.dirty||!r.selection.regions.length)||characters.some((name,index)=>!name.trim()||!refs.some(r=>r.selection.regions.some(region=>region.character===index)))||refs.reduce((n,r)=>n+r.selection.regions.length,0)+(setting?1:0)>6||!$('#description').value.trim()||!$('#prompt').value.trim(); }
 async function loadImage(file){
- if(!(file.type?['image/png','image/jpeg','image/webp'].includes(file.type):/\.(png|jpe?g|webp)$/i.test(file.name)))throw new Error('Choose a PNG, JPG, JPEG, or WebP image.');
- if(file.size>2*1024*1024)throw new Error('This image is larger than 2 MB. Choose a smaller image.');
- const bitmap=await createImageBitmap(file);if(bitmap.width*bitmap.height>4000000){bitmap.close();throw new Error('Use images with at most four million pixels.');}
- const canvas=document.createElement('canvas');const scale=Math.min(1,1024/Math.max(bitmap.width,bitmap.height));canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
- const encoded=canvas.toDataURL('image/png').split(',')[1];if(encoded.length>2796204)throw new Error('The prepared image is too large; use a smaller photo.');return encoded;
+ if(file.size>20*1024*1024)throw new Error('Choose a photo smaller than 20 MB.');
+ const allowed=['image/png','image/jpeg','image/webp','image/heic','image/heif','image/heic-sequence','image/heif-sequence'];
+ if(!(file.type?allowed.includes(file.type):/\.(png|jpe?g|webp|heic|heif)$/i.test(file.name)))throw new Error('Choose an iPhone photo, PNG, JPG, or WebP. RAW files and videos are not supported.');
+ const prepare=async()=>{const response=await fetch('/api/photos/prepare',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Framecraft-CSRF':csrf},body:file});
+ const result=await response.json();if(!response.ok)throw new Error(result.error||'This photo could not be opened.');return result.image;};
+ return prepare();
 }
+
 function renderCharacters(){
  const host=$('#characters');host.replaceChildren();characters.forEach((name,index)=>{const label=document.createElement('label');label.textContent='Character '+(index+1)+' name';const input=document.createElement('input');input.value=name;input.maxLength=80;input.oninput=()=>{characters[index]=input.value;refs.forEach(ref=>ref.remount());ready();};label.append(input);host.append(label);});
  $('#add-character').disabled=characters.length>=3;

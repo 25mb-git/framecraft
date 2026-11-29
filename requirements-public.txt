@@ -1,3 +1,4 @@
 # Public HTTP demo; uses the existing local model environments.
 starlette==1.10.0
 uvicorn==0.54.0
+pillow-heif==1.9.0

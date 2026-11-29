@@ -1,6 +1,8 @@
 """Public demo HTTP surface. No private Streamlit views or filesystem routes."""
 
 import asyncio
+import base64
+import sys
 from contextlib import asynccontextmanager
 import hmac
 import json
@@ -69,6 +71,54 @@ def create_app(service=None, origin=None, secure=True, start_workers=True):
             raise PublicError("Invalid JSON request.") from None
         except TimeoutError:
             raise PublicError("Upload timed out. Please try again.", 408) from None
+
+    async def prepare_photo(request):
+        current = visitor(request, True)
+        service.begin_conversion(current["id"])
+        process = None
+        try:
+            length = request.headers.get("content-length")
+            if length:
+                try:
+                    if not 0 <= int(length) <= 20 * 1024 * 1024:
+                        raise PublicError("Choose a photo smaller than 20 MB.", 413)
+                except ValueError:
+                    raise PublicError("Invalid upload length.") from None
+            size = 0
+            data = bytearray()
+            async with asyncio.timeout(30):
+                async for chunk in request.stream():
+                    size += len(chunk)
+                    if size > 20 * 1024 * 1024:
+                        raise PublicError("Choose a photo smaller than 20 MB.", 413)
+                    data.extend(chunk)
+            process = await asyncio.create_subprocess_exec(
+                sys.executable,
+                "-m",
+                "local_studio.photo_prepare",
+                cwd=ROOT,
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            output, _ = await asyncio.wait_for(process.communicate(data), timeout=20)
+            if process.returncode or not output or len(output) > 2 * 1024 * 1024:
+                raise PublicError(
+                    "This photo could not be opened. Use HEIC/HEIF, PNG, JPG, or WebP, up to 20 MB and 50 million pixels. RAW files and videos are not supported."
+                )
+            return JSONResponse({"image": base64.b64encode(output).decode()})
+        except TimeoutError:
+            raise PublicError("Photo preparation timed out. Try a smaller photo.", 408) from None
+        finally:
+            try:
+                if process and process.returncode is None:
+                    try:
+                        process.kill()
+                    except ProcessLookupError:
+                        pass
+                    await process.wait()
+            finally:
+                service.conversion_slot.release()
 
     async def index(request):
         return FileResponse(ROOT / "static/public/index.html", media_type="text/html")
@@ -153,6 +203,7 @@ def create_app(service=None, origin=None, secure=True, start_workers=True):
             Route("/health", health),
             Route("/api/session", session),
             Route("/api/preview", preview, methods=["POST"]),
+            Route("/api/photos/prepare", prepare_photo, methods=["POST"]),
             Route("/api/tasks/{task}", task),
             Route("/api/tasks/{task}/animate", animate, methods=["POST"]),
             Route("/api/tasks/{task}/cancel", cancel, methods=["POST"]),
