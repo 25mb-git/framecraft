@@ -15,9 +15,9 @@ import time
 import uuid
 from PIL import Image
 from .config import ROOT
-from .direct_scene import create_scene, approve_preview, preview_token
+from .direct_scene import create_selected_scene, approve_preview, preview_token
 from .media import save_reference
-from .selection import mask_region, validate_regions
+from .selection import validate_regions
 from .story import StoryStore, production_fingerprint
 from .story_jobs import StoryJobs
 
@@ -182,30 +182,37 @@ class PublicService:
             store = StoryStore(workspace)
             staging = workspace / "incoming" / task
             staging.mkdir(parents=True)
-            originals, cropped, settings = [], [], []
+            originals, selections, settings = [], [], []
             for index, value in enumerate(parsed["references"]):
                 data = decode_image(value["image"])
                 source = staging / f"reference_{index}.png"
                 normalize_image(data, source)
                 normalized = source.read_bytes()
                 # Browser coordinates are relative to the same oriented/normalized image.
-                region = value["region"]
+                regions = value.get("regions", [value.get("region")])
                 validate_regions(
-                    {"source_hash": "public", "dirty": False, "regions": [region]}, "public", 1
+                    {"source_hash": "public", "dirty": False, "regions": regions},
+                    "public",
+                    len(parsed["characters"]),
                 )
                 originals.append(normalized)
-                cropped.append(mask_region(normalized, region))
+                selections.append(
+                    {
+                        "source_hash": hashlib.sha256(normalized).hexdigest(),
+                        "dirty": False,
+                        "regions": regions,
+                    }
+                )
             for index, encoded in enumerate(parsed["settings"]):
                 data = decode_image(encoded)
                 path = staging / f"setting_{index}.png"
                 normalize_image(data, path)
                 settings.append(path.read_bytes())
-            draft = create_scene(
+            draft = create_selected_scene(
                 store,
                 originals,
-                cropped,
-                parsed["description"],
-                None,
+                parsed["characters"],
+                selections,
                 parsed["prompt"],
                 parsed["prompt"],
                 parsed["narration"],
@@ -481,6 +488,7 @@ def parse_request(request):
         "references",
         "settings",
         "description",
+        "characters",
         "prompt",
         "narration",
     }:
@@ -504,9 +512,40 @@ def parse_request(request):
         or len(settings) > 1
     ):
         raise PublicError("Use one or two character references and at most one setting image.")
-    if any(not isinstance(ref, dict) or set(ref) != {"image", "region"} for ref in refs):
+    if any(
+        not isinstance(ref, dict) or set(ref) not in ({"image", "region"}, {"image", "regions"})
+        for ref in refs
+    ):
         raise PublicError("Apply a selection to each reference image.")
+    characters = request.get(
+        "characters", [{"name": "Character 1", "description": request["description"]}]
+    )
+    if not isinstance(characters, list) or not 1 <= len(characters) <= 3:
+        raise PublicError("Choose one to three named characters.")
+    names = []
+    for character in characters:
+        if not isinstance(character, dict) or set(character) != {"name", "description"}:
+            raise PublicError("Name and describe each character.")
+        for field, limit in [("name", 80), ("description", 500)]:
+            if (
+                not isinstance(character[field], str)
+                or not character[field].strip()
+                or len(character[field]) > limit
+            ):
+                raise PublicError("Name and describe each character briefly.")
+        names.append(character["name"].strip().casefold())
+    if len(set(names)) != len(names):
+        raise PublicError("Give each character a different name.")
+    count = sum(
+        len(ref.get("regions", [ref.get("region")]))
+        if isinstance(ref.get("regions", []), list)
+        else 100
+        for ref in refs
+    )
+    if count + len(settings) > 6:
+        raise PublicError("Use at most six selected references including the setting image.")
     return {
+        "characters": characters,
         "references": refs,
         "settings": settings,
         "description": request["description"],

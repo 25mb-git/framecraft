@@ -78,7 +78,7 @@ FRAMECRAFT_PUBLIC_SECURE_COOKIES=0 ./scripts/run_public.sh
 
 Open http://127.0.0.1:8504 for a local check. For public HTTPS hosting, set `FRAMECRAFT_PUBLIC_ORIGIN` to the exact public origin (including its port) and `FRAMECRAFT_PUBLIC_SECURE_COOKIES=1`, then forward that HTTPS endpoint to loopback port 8504. Run one server process. The private app remains on port 8503.
 
-Visitors can upload one or two character references and one setting image, draw selections, generate a scene preview, and approve it for a three-second video with optional short English narration. Images are limited to 2 MB and four million pixels each. No private library, logs, or settings are served.
+Visitors can upload one or two photos and one setting image, add up to three named characters, and draw separate selections for them on the same photo. All selected regions become references (up to six including the setting). They can generate a scene preview, and approve it for a three-second video with optional short English narration. Images are limited to 2 MB and four million pixels each. No private library, logs, or settings are served.
 
 Visitor workspaces and queue state live in ignored `public_data/`; `FRAMECRAFT_PUBLIC_DATA` can choose another separate directory. Sessions expire after 24 hours; a background cleanup runs every minute and waits for any active worker to stop before deleting its files. Keep the browser cookie to revisit results.
 

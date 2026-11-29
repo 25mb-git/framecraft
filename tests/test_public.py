@@ -238,6 +238,57 @@ class PublicTests(unittest.TestCase):
         self.assertEqual(service.status(self.owner, task)["status"], "complete")
         self.assertEqual(self.client.get("/api/tasks/" + task + "/media").status_code, 200)
 
+    def test_same_photo_creates_three_distinct_named_references(self):
+        from local_studio.story import StoryStore, scene_references
+
+        data = request_data()
+        data["characters"] = [
+            {"name": name, "description": name + " figurine"} for name in ["Cap", "Tall", "Small"]
+        ]
+        data["references"][0].pop("region")
+        data["references"][0]["regions"] = [
+            {"character": i, "kind": "box", "points": [[i / 3, 0], [(i + 1) / 3, 1]]}
+            for i in range(3)
+        ]
+        result = self.client.post("/api/preview", json=data, headers=self.headers)
+        self.assertEqual(result.status_code, 202, result.text)
+        row = self.service.owned_task(self.owner, result.json()["id"])
+        store = StoryStore(self.service._workspace(self.owner))
+        draft = store.load(row["draft"])
+        self.assertEqual(len(set(draft["cast_ids"])), 3)
+        refs, labels = scene_references(draft, 0, store)
+        self.assertEqual(len(refs), 3)
+        self.assertIn("exactly 3 distinct named characters", labels)
+        for name in ["Cap", "Tall", "Small"]:
+            self.assertIn(name, labels)
+        self.assertTrue((store.stories / draft["id"] / "sources/0.png").is_file())
+        self.assertEqual(len(draft["selection_metadata"]["sources"][0]["regions"]), 3)
+
+    def test_multiregion_budget_and_image_formats(self):
+        from local_studio.public_service import decode_image
+
+        for format in ["PNG", "JPEG"]:
+            output = io.BytesIO()
+            Image.new("RGB", (64, 64), "blue").save(output, format)
+            self.assertEqual(
+                decode_image(base64.b64encode(output.getvalue()).decode()), output.getvalue()
+            )
+        with self.assertRaises(Exception):
+            decode_image(base64.b64encode(b"not an image").decode())
+        data = request_data()
+        data["characters"] = [{"name": str(i), "description": "figure"} for i in range(3)]
+        reference = {
+            "image": data["references"][0]["image"],
+            "regions": [
+                {"character": i, "kind": "box", "points": [[0, 0], [1, 1]]} for i in range(3)
+            ],
+        }
+        data["references"] = [reference, reference]
+        data["settings"] = [reference["image"]]
+        response = self.client.post("/api/preview", json=data, headers=self.headers)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("six", response.json()["error"])
+
 
 class BrowserUploadTests(unittest.TestCase):
     def test_deferred_upload_ordering(self):
