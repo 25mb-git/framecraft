@@ -15,9 +15,9 @@ import time
 import uuid
 from PIL import Image
 from .config import ROOT
-from .direct_scene import create_selected_scene, approve_preview, preview_token
+from .direct_scene import create_scene, create_selected_scene, approve_preview, preview_token
 from .media import save_reference
-from .selection import validate_regions
+from .selection import mask_region, validate_regions
 from .story import StoryStore, production_fingerprint
 from .story_jobs import StoryJobs
 
@@ -220,17 +220,38 @@ class PublicService:
                 path = staging / f"setting_{index}.png"
                 normalize_image(data, path)
                 settings.append(path.read_bytes())
-            draft = create_selected_scene(
-                store,
-                originals,
-                parsed["characters"],
-                selections,
-                parsed["prompt"],
-                parsed["prompt"],
-                parsed["narration"],
-                settings,
-                frames=73,
-            )
+            if parsed["legacy"]:
+                draft = create_scene(
+                    store,
+                    originals,
+                    [
+                        mask_region(image, selection["regions"][0])
+                        for image, selection in zip(originals, selections)
+                    ],
+                    parsed["description"],
+                    None,
+                    parsed["prompt"],
+                    parsed["prompt"],
+                    parsed["narration"],
+                    settings,
+                    frames=73,
+                )
+            else:
+                draft = create_selected_scene(
+                    store,
+                    originals,
+                    parsed["characters"],
+                    selections,
+                    parsed["prompt"],
+                    parsed["prompt"],
+                    parsed["narration"],
+                    settings,
+                    frames=73,
+                )
+                if len(parsed["characters"]) == 1:
+                    # One slot may describe a whole group or multiple views of it.
+                    # Keep its names/geometry, without forcing a one-figure scene.
+                    draft["scenes"][0]["all_selected_refs"] = False
             draft["references_reviewed"] = True
             store.save(draft)
             shutil.rmtree(staging)
@@ -557,6 +578,7 @@ def parse_request(request):
     if count + len(settings) > 6:
         raise PublicError("Use at most six selected references including the setting image.")
     return {
+        "legacy": "characters" not in request,
         "characters": characters,
         "references": refs,
         "settings": settings,

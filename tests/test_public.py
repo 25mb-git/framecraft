@@ -289,6 +289,33 @@ class PublicTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("six", response.json()["error"])
 
+    def test_single_slot_group_and_legacy_do_not_force_one_figure(self):
+        from local_studio.story import StoryStore, scene_references
+
+        for legacy in [True, False]:
+            with self.subTest(legacy=legacy):
+                _, session = self.service.new_session()
+                data = request_data()
+                data["description"] = "A group of three green figurines"
+                data["prompt"] = "All three figurines eat sushi together"
+                data["references"] *= 2
+                if not legacy:
+                    data["characters"] = [
+                        {"name": "Smiski group", "description": data["description"]}
+                    ]
+                task = self.service.create_preview(session["id"], data)
+                row = self.service.owned_task(session["id"], task)
+                store = StoryStore(self.service._workspace(session["id"]))
+                draft = store.load(row["draft"])
+                refs, description = scene_references(draft, 0, store)
+                self.assertEqual(len(draft["cast_ids"]), 1)
+                self.assertEqual(len(refs), 2)
+                self.assertIn("three green figurines", description)
+                self.assertNotIn("exactly 1", description)
+                if not legacy:
+                    self.assertIn("Smiski group", description)
+                    self.assertEqual(len(draft["selection_metadata"]["sources"]), 2)
+
 
 class BrowserUploadTests(unittest.TestCase):
     def test_deferred_upload_ordering(self):
