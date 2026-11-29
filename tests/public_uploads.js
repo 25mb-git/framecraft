@@ -1,54 +1,43 @@
-// Exercise the actual browser handlers with deliberately reordered image decodes.
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const source = fs.readFileSync(path.join(__dirname, '../static/public/app.js'), 'utf8').replace(/^import .*;\n/, '');
-function deferred() { let resolve, reject; const promise = new Promise((a,b) => {resolve=a;reject=b;}); return {promise,resolve,reject}; }
-function element() { return {value:'scene', children:[], append(...items){this.children.push(...items);}, replaceChildren(){this.children=[];}, attachShadow(){return element();}, getContext(){return {fillRect(){},drawImage(bitmap){this.bitmap=bitmap;}};}, toDataURL(){return 'data:image/png;base64,'+this.width;}}; }
-async function main() {
- const elements = new Map();
- const document = {querySelector(key){if(!elements.has(key))elements.set(key,element());return elements.get(key);},createElement:element};
- const pending = new Map();
- const createImageBitmap = file => {const item=deferred();pending.set(file.name,item);return item.promise;};
- let submitted;const mounts=[];
- const fetch = async (url,options) => {if(url==='/api/photos/prepare'){const item=deferred();pending.set(options.body.name,item);return item.promise;}if(url==='/api/preview'){submitted=JSON.parse(options.body);return {ok:true,json:async()=>({id:'test'})};}return  ({ok:true,text:async()=>'',json:async()=>({csrf:'test',tasks:[]})});};
- const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
- const state = await new AsyncFunction('document','createImageBitmap','fetch','crypto','mountSelector','setInterval', source + '\nreturn {get refs(){return refs;}, get setting(){return setting;}, get refsLoading(){return refsLoading;}, get settingLoading(){return settingLoading;}};')(document,createImageBitmap,fetch,{subtle:{digest:async()=>new Uint8Array([1]).buffer}},props=>{mounts.push(props);return ()=>{};},()=>{});
- const trigger = (id,names) => {const target=document.querySelector(id);target.files=names.map(name=>({name,type:'image/png',size:100}));return target.onchange({target});};
- const finish = name => pending.get(name).resolve({ok:true,json:async()=>({image:name})});
- const settingA=trigger('#setting',['A']);
- const settingB=trigger('#setting',['B']);
- finish('B');await settingB;const chosen=state.setting;
- pending.get('A').reject(new Error('stale error'));await settingA;
- assert.equal(state.setting,chosen);assert.notEqual(document.querySelector('#message').textContent,'stale error');
- const early=trigger('#setting',['H']);const pendingSetting=trigger('#setting',['I']);
- finish('H');await early;assert.equal(state.settingLoading,true,'stale finally cannot clear the current loading state');finish('I');await pendingSetting;
- const oldSetting=trigger('#setting',['F']);const newSetting=trigger('#setting',['G']);
- finish('G');await newSetting;const newer=state.setting;finish('F');await oldSetting;assert.equal(state.setting,newer,'old setting must not replace newer setting');
- const settingC=trigger('#setting',['C']);
- const settingD=trigger('#setting',[]);await settingD;
- finish('C');await settingC;assert.equal(state.setting,null,'old decode must not restore removed setting');
- const reference=trigger('#references',['R1','R2']);finish('R1');
- // Let first image digest complete and start decoding the second reference.
- while(!pending.has('R2'))await new Promise(resolve=>setImmediate(resolve));
- assert.equal(state.refs.length,1);assert.equal(state.refsLoading,true);
- const settingE=trigger('#setting',['E']);finish('E');await settingE;
- assert.equal(document.querySelector('#preview').disabled,true,'setting completion cannot enable partially loaded references');
- finish('R2');await reference;assert.equal(state.refs.length,2);assert.equal(document.querySelector('#preview').disabled,false);
- const oldRefs=trigger('#references',['old']);const newRefs=trigger('#references',['new']);
- finish('new');await newRefs;pending.get('old').reject(new Error('old reference error'));await oldRefs;
- assert.equal(state.refs.length,1);assert.notEqual(document.querySelector('#message').textContent,'old reference error');
- document.querySelector('#add-character').onclick();document.querySelector('#add-character').onclick();
- assert.equal(mounts.at(-1).data.characters.length,3);
- assert.equal(state.refs[0].selection.regions.length,1,'adding characters preserves prior selections');
- assert.equal(document.querySelector('#preview').disabled,true,'new characters need selections');
- const regions=[0,1,2].map(character=>({character,kind:'box',points:[[character/3,0],[(character+1)/3,1]]}));
- mounts.at(-1).setStateValue('selection',{regions,dirty:true});assert.equal(document.querySelector('#preview').disabled,true);
- mounts.at(-1).setStateValue('selection',{regions,dirty:false});assert.equal(document.querySelector('#preview').disabled,false);
- await document.querySelector('#preview').onclick();assert.equal(submitted.references[0].regions.length,3);assert.equal(submitted.characters.length,3);
- const field=document.querySelector('#setting');field.files=[{name:'PHOTO.JPEG',type:'',size:100}];const jpeg=field.onchange({target:field});finish('PHOTO.JPEG');await jpeg;assert.ok(state.setting);
- field.files=[{name:'bad.png',type:'',size:100}];const invalid=field.onchange({target:field});pending.get('bad.png').reject(new Error('Cannot decode image'));await invalid;assert.equal(state.setting,null);
- field.files=[{name:'iphone.HEIC',type:'image/heic',size:6*1024*1024}];const heic=field.onchange({target:field});finish('iphone.HEIC');await heic;assert.equal(state.setting,'iphone.HEIC');
- console.log('Upload race, multi-character and format regressions passed');
+// Run the actual browser handlers with controlled, deferred preparation responses.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'../static/public/app.js'),'utf8').replace(/^import .*;\n/,'');
+function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};}
+function element(){return {value:'scene',children:[],append(...items){this.children.push(...items);},replaceChildren(){this.children=[];},attachShadow(){return element();},remove(){this.removed=true;}};}
+async function main(){
+ const elements=new Map(),pending=new Map(),mounts=[];let submitted;
+ const document={querySelector(key){if(!elements.has(key))elements.set(key,element());return elements.get(key);},createElement:element};
+ const $=key=>document.querySelector(key);
+ const fetch=async(url,options)=>{if(url==='/api/photos/prepare'){const item=deferred();pending.set(options.body.name,item);return item.promise;}if(url==='/api/preview'){submitted=JSON.parse(options.body);return {ok:true,json:async()=>({id:'test'})};}return {ok:true,text:async()=>'',json:async()=>({csrf:'test',tasks:[]})};};
+ const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+ const state=await new AsyncFunction('document','fetch','crypto','mountSelector','setInterval',source+'\nreturn {get refs(){return refs;},get setting(){return setting;},get refsLoading(){return refsLoading;},get settingLoading(){return settingLoading;}};')(document,fetch,require('node:crypto').webcrypto,props=>{mounts.push(props);return ()=>{};},()=>{});
+ const trigger=(id,names,type='image/png')=>{const target=$(id);target.files=names.map(name=>({name,type,size:100}));return target.onchange({target});};
+ const waitFor=async name=>{for(let i=0;i<100&&!pending.has(name);i++)await new Promise(r=>setImmediate(r));assert.ok(pending.has(name),name);};
+ const finish=async(name,image=name)=>{await waitFor(name);pending.get(name).resolve({ok:true,json:async()=>({image})});};
+ const select=(ref,regions,dirty=false)=>{const props=[...mounts].reverse().find(p=>p.data.image.endsWith(ref.image));props.setStateValue('selection',{source_hash:ref.selection.source_hash,regions,dirty});};
+ const region=character=>({character,kind:'box',points:[[character/3,0],[(character+1)/3,1]]});
+ let job=trigger('#references',['A']);await finish('A');await job;
+ const original=state.refs[0];select(original,[region(0)]);const originalSelection=JSON.stringify(original.selection);
+ job=trigger('#references',['B']);assert.equal($('#preview').disabled,true);await finish('B');await job;
+ assert.equal(state.refs.length,2);assert.equal(JSON.stringify(state.refs[0].selection),originalSelection);assert.equal($('#references').value,'');
+ await trigger('#references',['overflow']);assert.equal(state.refs.length,2);assert.match($('#message').textContent,/two photos/);assert.ok(!pending.has('overflow'));
+ original.card.children[1].onclick();assert.equal(state.refs[0].filename,'B');
+ job=trigger('#references',['C']);await finish('C');await job;assert.deepEqual(state.refs.map(r=>r.filename),['B','C']);
+ state.refs[1].card.children[1].onclick();job=trigger('#references',['B-again']);await finish('B-again','B');await job;assert.equal(state.refs.length,1);assert.match($('#message').textContent,/already added/);
+ job=trigger('#references',['late']);await waitFor('late');const lateCard=$('#selectors').children.at(-1);lateCard.children[1].onclick();pending.get('late').reject(new Error('stale failure'));await job;assert.equal(state.refs.length,1);assert.notEqual($('#message').textContent,'stale failure');
+ job=trigger('#references',['cancelled']);await waitFor('cancelled');$('#selectors').children.at(-1).children[1].onclick();await finish('cancelled');await job;assert.equal(state.refs.length,1);
+ $('#add-character').onclick();$('#add-character').onclick();assert.equal(mounts.at(-1).data.characters.length,3);assert.equal(state.refs[0].selection.regions.length,1);assert.equal($('#preview').disabled,true);
+ select(state.refs[0],[region(0),region(1),region(2)],true);assert.equal($('#preview').disabled,true);
+ select(state.refs[0],[region(0),region(1),region(2)]);assert.equal($('#preview').disabled,false);
+ await $('#preview').onclick();assert.equal(submitted.references[0].regions.length,3);assert.equal(submitted.characters.length,3);
+ $('#characters').children[1].children[1].onclick();assert.deepEqual(state.refs[0].selection.regions.map(r=>r.character),[0,1]);assert.equal(mounts.at(-1).data.characters.length,2);assert.equal(state.refs[0].selection.regions[1].points[0][0],2/3,'remaining crop survives character reindex');
+ const a=trigger('#setting',['settingA']);const b=trigger('#setting',['settingB']);await finish('settingB');await b;pending.get('settingA').reject(new Error('old setting error'));await a;assert.equal(state.setting,'settingB');assert.notEqual($('#message').textContent,'old setting error');
+ const c=trigger('#setting',['settingC']);await trigger('#setting',[]);await finish('settingC');await c;assert.equal(state.setting,null);
+ const jpeg=trigger('#setting',['PHOTO.JPEG'],'');await finish('PHOTO.JPEG');await jpeg;assert.equal(state.setting,'PHOTO.JPEG');
+ const heic=trigger('#setting',['phone.HEIC'],'image/heic');await finish('phone.HEIC');await heic;assert.equal(state.setting,'phone.HEIC');
+ const invalid=trigger('#setting',['bad.png'],'');pending.get('bad.png').reject(new Error('Cannot decode'));await invalid;assert.equal(state.setting,null);
+ // A setting completion must not enable generation while an appended photo is pending.
+ const last=trigger('#references',['last']);await waitFor('last');const setting=trigger('#setting',['s']);await finish('s');await setting;assert.equal($('#preview').disabled,true);await finish('last');await last;
+ state.refs.slice().forEach(ref=>ref.card.children[1].onclick());const batch=trigger('#references',['batchX','batchY']);await finish('batchX');await finish('batchY');await batch;assert.deepEqual(state.refs.map(ref=>ref.filename),['batchX','batchY']);
+ console.log('Append, remove, multi-character, format and upload-race regressions passed');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

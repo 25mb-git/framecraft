@@ -1,11 +1,12 @@
 import mountSelector from '/assets/canvas.js';
 const $=selector=>document.querySelector(selector);
 let characters=['Character 1'];
-let csrf='', tasks=[], refs=[], setting=null, busy=false, loading=false, uploadVersion=0, settingVersion=0, refsLoading=false, settingLoading=false;
+const pendingPhotos=new Map();let nextPhoto=0,photoQueue=Promise.resolve();
+let csrf='', tasks=[], refs=[], setting=null, busy=false, loading=false, settingVersion=0, refsLoading=false, settingLoading=false;
 const [canvasHTML,canvasCSS]=await Promise.all(['/assets/canvas.html','/assets/canvas.css'].map(url=>fetch(url).then(r=>r.text())));
 function message(text,error=false){$('#message').textContent=text;$('#message').className=error?'error':'';}
 async function api(url,data){const response=await fetch(url,{method:data===undefined?'GET':'POST',headers:data===undefined?{}:{'Content-Type':'application/json','X-Framecraft-CSRF':csrf},body:data===undefined?undefined:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw new Error(result.error||'Request failed. Please try again.');return result;}
-function ready(){ $('#preview').disabled=loading||refsLoading||settingLoading||busy||!csrf||!refs.length||refs.some(r=>!r||r.selection.dirty||!r.selection.regions.length)||characters.some((name,index)=>!name.trim()||!refs.some(r=>r.selection.regions.some(region=>region.character===index)))||refs.reduce((n,r)=>n+r.selection.regions.length,0)+(setting?1:0)>6||!$('#description').value.trim()||!$('#prompt').value.trim(); }
+function ready(){ refsLoading=pendingPhotos.size>0;$('#photo-count').textContent=`${refs.length+pendingPhotos.size} of 2 photos${pendingPhotos.size?' · preparing…':''}`;$('#preview').disabled=loading||refsLoading||settingLoading||busy||!csrf||!refs.length||refs.some(r=>!r||r.selection.dirty||!r.selection.regions.length)||characters.some((name,index)=>!name.trim()||!refs.some(r=>r.selection.regions.some(region=>region.character===index)))||refs.reduce((n,r)=>n+r.selection.regions.length,0)+(setting?1:0)>6||!$('#description').value.trim()||!$('#prompt').value.trim(); }
 async function loadImage(file){
  if(file.size>20*1024*1024)throw new Error('Choose a photo smaller than 20 MB.');
  const allowed=['image/png','image/jpeg','image/webp','image/heic','image/heif','image/heic-sequence','image/heif-sequence'];
@@ -16,26 +17,48 @@ async function loadImage(file){
 }
 
 function renderCharacters(){
- const host=$('#characters');host.replaceChildren();characters.forEach((name,index)=>{const label=document.createElement('label');label.textContent='Character '+(index+1)+' name';const input=document.createElement('input');input.value=name;input.maxLength=80;input.oninput=()=>{characters[index]=input.value;refs.forEach(ref=>ref.remount());ready();};label.append(input);host.append(label);});
+ const host=$('#characters');host.replaceChildren();characters.forEach((name,index)=>{const label=document.createElement('label');label.textContent='Character '+(index+1)+' name';const input=document.createElement('input');input.value=name;input.maxLength=80;input.oninput=()=>{characters[index]=input.value;refs.forEach(ref=>ref.remount());ready();};label.append(input);if(characters.length>1){const remove=document.createElement('button');remove.type='button';remove.textContent='Remove character';remove.onclick=()=>{characters=characters.filter((_,i)=>i!==index);refs.forEach(ref=>{ref.selection={...ref.selection,regions:ref.selection.regions.filter(region=>region.character!==index).map(region=>({...region,character:region.character>index?region.character-1:region.character}))};ref.remount(true);});renderCharacters();ready();};label.append(remove);}host.append(label);});
  $('#add-character').disabled=characters.length>=3;
 }
 $('#add-character').onclick=()=>{if(characters.length>=3)return;characters.push('Character '+(characters.length+1));renderCharacters();refs.forEach(ref=>ref.remount());message('Select the new character name above the photo, draw its region, then apply selections.');ready();};
 renderCharacters();
-$('#references').onchange=async event=>{
- const version=++uploadVersion;
- refs=[];$('#selectors').replaceChildren();refsLoading=true;ready();
- const files=[...event.target.files];if(!files.length||files.length>2){message('Choose one or two character photos.',true);refsLoading=false;ready();return;}
- try{for(const [index,file] of files.entries()){
-  const encoded=await loadImage(file);if(version!==uploadVersion)return;
-  const digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(encoded)))].map(b=>b.toString(16).padStart(2,'0')).join('');if(version!==uploadVersion)return;
-  const ref={image:encoded,selection:{source_hash:digest,regions:[{character:0,kind:'box',points:[[0,0],[1,1]]}],dirty:false}};refs.push(ref);
-  const host=document.createElement('div');host.className='selection-host';const root=host.attachShadow({mode:'open'});root.innerHTML=canvasHTML;const style=document.createElement('style');style.textContent=canvasCSS;root.append(style);$('#selectors').append(host);
+function mountPhoto(ref,card){
+ const encoded=ref.image,digest=ref.selection.source_hash;
+  const host=document.createElement('div');host.className='selection-host';const root=host.attachShadow({mode:'open'});root.innerHTML=canvasHTML;const style=document.createElement('style');style.textContent=canvasCSS;root.append(style);card.append(host);
   const data={source_hash:digest,image:'data:image/png;base64,'+encoded,characters,selection:ref.selection,disabled:false};
-  let dispose;ref.remount=()=>{if(dispose)dispose();dispose=mountSelector({data:{...data,characters,selection:ref.selection},parentElement:root,setStateValue:(key,value)=>{ref.selection=value;ready();}});};ref.remount();
+  let dispose;ref.dispose=()=>{if(dispose)dispose();};ref.remount=(reset=false)=>{if(dispose)dispose();if(reset)root._framecraftSelection=null;dispose=mountSelector({data:{...data,characters,selection:ref.selection},parentElement:root,setStateValue:(key,value)=>{ref.selection=value;ready();}});};ref.remount();
   const precise=document.createElement('details');precise.className='precision';const summary=document.createElement('summary');summary.textContent='Keyboard alternative: precise box';precise.append(summary);
   const inputs=[];for(const [label,value] of [['Left',0],['Top',0],['Right',1],['Bottom',1]]){const wrapper=document.createElement('label');wrapper.textContent=label+' ';const input=document.createElement('input');input.type='number';input.min=0;input.max=1;input.step=.01;input.value=value;input.oninput=()=>{ref.selection.dirty=true;ready();};wrapper.append(input);precise.append(wrapper);inputs.push(input);}
-  const apply=document.createElement('button');apply.textContent='Apply precise box';apply.onclick=()=>{const [l,t,r,b]=inputs.map(i=>Number(i.value));if(![l,t,r,b].every(n=>Number.isFinite(n)&&n>=0&&n<=1)||l>=r||t>=b){message('Use a box with left < right and top < bottom, within 0–1.',true);return;}const active=Number(root.querySelector('#character').value);ref.selection={source_hash:digest,dirty:false,regions:[...ref.selection.regions.filter(region=>region.character!==active),{character:active,kind:'box',points:[[l,t],[r,b]]}]};if(dispose)dispose();root._framecraftSelection=null;dispose=mountSelector({data:{...data,selection:ref.selection},parentElement:root,setStateValue:(key,value)=>{ref.selection=value;ready();}});ready();};precise.append(apply);$('#selectors').append(precise);
- }message('References ready. Apply any selection changes before creating the preview.');}catch(error){if(version===uploadVersion){refs=[];$('#selectors').replaceChildren();message(error.message,true);}}finally{if(version===uploadVersion){refsLoading=false;ready();}}
+  const apply=document.createElement('button');apply.textContent='Apply precise box';apply.onclick=()=>{const [l,t,r,b]=inputs.map(i=>Number(i.value));if(![l,t,r,b].every(n=>Number.isFinite(n)&&n>=0&&n<=1)||l>=r||t>=b){message('Use a box with left < right and top < bottom, within 0–1.',true);return;}const active=Number(root.querySelector('#character').value);ref.selection={source_hash:digest,dirty:false,regions:[...ref.selection.regions.filter(region=>region.character!==active),{character:active,kind:'box',points:[[l,t],[r,b]]}]};ref.remount(true);ready();};precise.append(apply);card.append(precise);
+
+}
+function removePhoto(id){
+ const pending=pendingPhotos.get(id);if(pending){pendingPhotos.delete(id);pending.card.remove();}
+ const ref=refs.find(ref=>ref.id===id);if(ref){ref.dispose();ref.card.remove();refs=refs.filter(item=>item.id!==id);}
+ ready();
+}
+$('#references').onchange=async event=>{
+ const files=[...event.target.files];event.target.value='';
+ if(!files.length)return;
+ if(refs.length+pendingPhotos.size+files.length>2){message('You can add up to two photos. Remove a photo before adding another.',true);ready();return;}
+ const jobs=files.map(file=>{
+  const id=++nextPhoto,card=document.createElement('section');card.className='photo-card';
+  const title=document.createElement('h3');title.textContent=file.name;const remove=document.createElement('button');remove.type='button';remove.textContent='Remove photo';remove.onclick=()=>removePhoto(id);
+  const status=document.createElement('p');status.textContent='Preparing photo…';card.append(title,remove,status);$('#selectors').append(card);pendingPhotos.set(id,{card});ready();
+  const prepare=async()=>{
+   if(!pendingPhotos.has(id))return;
+   try{
+    const encoded=await loadImage(file);if(!pendingPhotos.has(id))return;
+    const digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(encoded)))].map(b=>b.toString(16).padStart(2,'0')).join('');if(!pendingPhotos.has(id))return;
+    if(refs.some(ref=>ref.selection.source_hash===digest)){message('That photo is already added. Your existing selection is unchanged.');card.remove();return;}
+    const ref={id,card,filename:file.name,image:encoded,selection:{source_hash:digest,regions:[{character:0,kind:'box',points:[[0,0],[1,1]]}],dirty:false}};
+    refs.push(ref);status.remove();mountPhoto(ref,card);message('Photo added. Apply any selection changes before creating the preview.');
+   }catch(error){if(pendingPhotos.has(id)){card.remove();message(error.message,true);}}
+   finally{pendingPhotos.delete(id);ready();}
+  };
+  const job=photoQueue.then(prepare);photoQueue=job.catch(()=>{});return job;
+ });
+ await Promise.all(jobs);
 };
 $('#setting').onchange=async event=>{const version=++settingVersion;setting=null;settingLoading=true;ready();try{const encoded=event.target.files[0]?await loadImage(event.target.files[0]):null;if(version===settingVersion)setting=encoded;}catch(error){if(version===settingVersion){event.target.value='';message(error.message,true);}}finally{if(version===settingVersion){settingLoading=false;ready();}}};
 for(const field of ['#description','#prompt'])$(field).oninput=ready;
