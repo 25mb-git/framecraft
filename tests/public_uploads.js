@@ -30,6 +30,10 @@ async function main(){
  select(state.refs[0],[region(0),region(1),region(2)]);assert.equal($('#preview').disabled,false);
  await $('#preview').onclick();assert.equal(submitted.references[0].regions.length,3);assert.equal(submitted.characters.length,3);
  $('#characters').children[1].children[1].onclick();assert.deepEqual(state.refs[0].selection.regions.map(r=>r.character),[0,1]);assert.equal(mounts.at(-1).data.characters.length,2);assert.equal(state.refs[0].selection.regions[1].points[0][0],2/3,'remaining crop survives character reindex');
+ $('#add-character').onclick();assert.deepEqual(mounts.at(-1).data.characters,['Character 1','Character 3','Character 2'],'reuse an available default name after removing the middle slot');
+ select(state.refs[0],[region(0),region(1),region(2)]);
+ const duplicate=$('#characters').children[2].children[0];duplicate.value='  CHARACTER 1  ';duplicate.oninput();assert.equal($('#preview').disabled,true);assert.match($('#character-error').textContent,/different name/);
+ duplicate.value='New character';duplicate.oninput();assert.equal($('#preview').disabled,false);assert.equal($('#character-error').textContent,'');
  const a=trigger('#setting',['settingA']);const b=trigger('#setting',['settingB']);await finish('settingB');await b;pending.get('settingA').reject(new Error('old setting error'));await a;assert.equal(state.setting,'settingB');assert.notEqual($('#message').textContent,'old setting error');
  const c=trigger('#setting',['settingC']);await trigger('#setting',[]);await finish('settingC');await c;assert.equal(state.setting,null);
  const jpeg=trigger('#setting',['PHOTO.JPEG'],'');await finish('PHOTO.JPEG');await jpeg;assert.equal(state.setting,'PHOTO.JPEG');
