@@ -50,6 +50,8 @@ async function main(){
  state.reviewSuggestions(target,result,state.selectionSnapshot());const stalePanel=target.suggestionPanel;select(target,[region(0)],true);stalePanel.children.at(-2).onclick();assert.equal(target.selection.dirty,true);assert.match($('#message').textContent,/changed/);
  select(target,[region(0)]);state.reviewSuggestions(target,result,state.selectionSnapshot());const panel=target.suggestionPanel;for(const row of panel.children.slice(2,5))row.children[1].children[0].children[0].checked=true;panel.children.at(-2).onclick();
  assert.equal(target.selection.regions.length,3);assert.deepEqual(target.selection.regions.map(r=>r.character),[0,1,2]);assert.equal(JSON.stringify(other.selection),otherBefore);assert.equal($('#characters').children.length,3);assert.equal(target.reviewing,false);
+ assert.deepEqual($('#characters').children.map(label=>label.children[0].value),['Character 1','Character 2','Character 3'],'initial suggestions allocate the lowest unused names');
+ state.reviewSuggestions(target,result,state.selectionSnapshot());const followup=target.suggestionPanel;assert.deepEqual(followup.children.slice(2,5).map(row=>row.children[1].children[1].children[0].value),['0','1','2'],'follow-up suggestions default to existing characters');followup.children.at(-1).onclick();
  select(target,[region(0),region(1),{...region(2),points:[[.7,0],[1,.9]]}],true);assert.equal($('#preview').disabled,true);select(target,target.selection.regions);assert.equal(target.selection.dirty,false);
  console.log('Append, remove, multi-character, suggestions and upload-race regressions passed');
 }
