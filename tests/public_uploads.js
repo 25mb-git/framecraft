@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../static/public/app.js'),'utf8').replace(/^import .*;\n/,'');
 function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};}
-function element(){return {value:'scene',children:[],append(...items){this.children.push(...items);},replaceChildren(){this.children=[];},attachShadow(){return element();},remove(){this.removed=true;}};}
+function element(){return {value:'scene',children:[],append(...items){this.children.push(...items);},replaceChildren(){this.children=[];},attachShadow(){return element();},remove(){this.removed=true;},setAttribute(){}};}
 async function main(){
  const elements=new Map(),pending=new Map(),mounts=[];let submitted;
  const document={querySelector(key){if(!elements.has(key))elements.set(key,element());return elements.get(key);},createElement:element};
@@ -16,9 +16,9 @@ async function main(){
  const select=(ref,regions,dirty=false)=>{const props=[...mounts].reverse().find(p=>p.data.image.endsWith(ref.image));props.setStateValue('selection',{source_hash:ref.selection.source_hash,regions,dirty});};
  const region=character=>({character,kind:'box',points:[[character/3,0],[(character+1)/3,1]]});
  let job=trigger('#references',['A']);await finish('A');await job;
- const original=state.refs[0];select(original,[region(0)]);const originalSelection=JSON.stringify(original.selection);
+ const original=state.refs[0];assert.ok(original.editor.open);select(original,[region(0)]);const originalSelection=JSON.stringify(original.selection);
  job=trigger('#references',['B']);assert.equal($('#preview').disabled,true);await finish('B');await job;
- assert.equal(state.refs.length,2);assert.equal(JSON.stringify(state.refs[0].selection),originalSelection);assert.equal($('#references').value,'');
+ assert.equal(state.refs.length,2);assert.equal(original.editor.open,false);original.editor.open=true;original.editor.ontoggle();assert.equal(state.refs[1].editor.open,false);assert.equal(JSON.stringify(state.refs[0].selection),originalSelection);assert.equal($('#references').value,'');
  await trigger('#references',['overflow']);assert.equal(state.refs.length,2);assert.match($('#message').textContent,/two photos/);assert.ok(!pending.has('overflow'));
  original.card.children[1].onclick();assert.equal(state.refs[0].filename,'B');
  job=trigger('#references',['C']);await finish('C');await job;assert.deepEqual(state.refs.map(r=>r.filename),['B','C']);
@@ -26,7 +26,7 @@ async function main(){
  job=trigger('#references',['late']);await waitFor('late');const lateCard=$('#selectors').children.at(-1);lateCard.children[1].onclick();pending.get('late').reject(new Error('stale failure'));await job;assert.equal(state.refs.length,1);assert.notEqual($('#message').textContent,'stale failure');
  job=trigger('#references',['cancelled']);await waitFor('cancelled');$('#selectors').children.at(-1).children[1].onclick();await finish('cancelled');await job;assert.equal(state.refs.length,1);
  $('#add-character').onclick();$('#add-character').onclick();assert.equal(mounts.at(-1).data.characters.length,3);assert.equal(state.refs[0].selection.regions.length,1);assert.equal($('#preview').disabled,true);
- select(state.refs[0],[region(0),region(1),region(2)],true);assert.equal($('#preview').disabled,true);
+ select(state.refs[0],[region(0),region(1),region(2)],true);assert.equal($('#preview').disabled,true);assert.match($('#preview-help').textContent,/Apply/);state.refs[0].editor.open=false;state.refs[0].editor.open=true;assert.equal(state.refs[0].selection.dirty,true);
  select(state.refs[0],[region(0),region(1),region(2)]);assert.equal($('#preview').disabled,false);
  await $('#preview').onclick();assert.equal(submitted.references[0].regions.length,3);assert.equal(submitted.characters.length,3);
  $('#characters').children[1].children[1].onclick();assert.deepEqual(state.refs[0].selection.regions.map(r=>r.character),[0,1]);assert.equal(mounts.at(-1).data.characters.length,2);assert.equal(state.refs[0].selection.regions[1].points[0][0],2/3,'remaining crop survives character reindex');
