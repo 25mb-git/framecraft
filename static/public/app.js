@@ -1,7 +1,7 @@
 import mountSelector from '/assets/canvas.js';
 const $=selector=>document.querySelector(selector);
 let characters=['Character 1'];
-const pendingPhotos=new Map();let nextPhoto=0,photoQueue=Promise.resolve();
+const pendingPhotos=new Map();let nextPhoto=0,photoQueue=Promise.resolve(),referencePickerVersion=0;
 let csrf='', tasks=[], refs=[], setting=null, busy=false, loading=false, settingVersion=0, refsLoading=false, settingLoading=false;
 const [canvasHTML,canvasCSS]=await Promise.all(['/assets/canvas.html','/assets/canvas.css'].map(url=>fetch(url).then(r=>r.text())));
 function message(text,error=false){$('#message').textContent=text;$('#message').className=error?'error':'';}
@@ -18,9 +18,8 @@ function ready(){
 
 async function loadImage(file){
  if(file.size>20*1024*1024)throw new Error('Choose a photo smaller than 20 MB.');
- const allowed=['image/png','image/jpeg','image/webp','image/heic','image/heif','image/heic-sequence','image/heif-sequence'];
- if(!(file.type?allowed.includes(file.type):/\.(png|jpe?g|webp|heic|heif)$/i.test(file.name)))throw new Error('Choose an iPhone photo, PNG, JPG, or WebP. RAW files and videos are not supported.');
- const prepare=async()=>{const response=await fetch('/api/photos/prepare',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Framecraft-CSRF':csrf},body:file});
+ // Safari photo-library files can have blank or generic MIME types. The server validates actual bytes.
+ const prepare=async()=>{let response;try{response=await fetch('/api/photos/prepare',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Framecraft-CSRF':csrf},body:file});}catch{throw new Error('Photo upload did not finish. Try again, or save the photo to Files and select it there.');}
  const result=await response.json();if(!response.ok)throw new Error(result.error||'This photo could not be opened.');return result.image;};
  return prepare();
 }
@@ -89,12 +88,12 @@ function removePhoto(id){
  ready();
 }
 $('#references').onchange=async event=>{
- const files=[...event.target.files];event.target.value='';
+ const input=event.target,version=++referencePickerVersion,files=[...input.files];$('#upload-error').textContent='';
  if(!files.length)return;
- if(refs.length+pendingPhotos.size+files.length>2){message('You can add up to two photos. Remove a photo before adding another.',true);ready();return;}
+ if(refs.length+pendingPhotos.size+files.length>2){const error='You can add up to two photos. Remove a photo before adding another.';$('#upload-error').textContent=error;message(error,true);input.value='';ready();return;}
  const jobs=files.map(file=>{
   const id=++nextPhoto,card=document.createElement('section');card.className='photo-card';
-  const title=document.createElement('h3');title.textContent=file.name;const remove=document.createElement('button');remove.type='button';remove.textContent='Remove photo';remove.onclick=()=>removePhoto(id);
+  const title=document.createElement('h3');title.textContent=file.name;const remove=document.createElement('button');remove.type='button';remove.textContent='Remove photo';remove.onclick=()=>{removePhoto(id);card.remove();};
   const status=document.createElement('p');status.textContent='Preparing photo…';card.append(title,remove,status);$('#selectors').append(card);pendingPhotos.set(id,{card});ready();
   const prepare=async()=>{
    if(!pendingPhotos.has(id))return;
@@ -104,14 +103,14 @@ $('#references').onchange=async event=>{
     if(refs.some(ref=>ref.selection.source_hash===digest)){message('That photo is already added. Your existing selection is unchanged.');card.remove();return;}
     const ref={id,card,filename:file.name,image:encoded,selection:{source_hash:digest,regions:[{character:0,kind:'box',points:[[0,0],[1,1]]}],dirty:false}};
     refs.push(ref);status.remove();mountPhoto(ref,card);message('Photo added. Apply any selection changes before creating the preview.');
-   }catch(error){if(pendingPhotos.has(id)){card.remove();message(error.message,true);}}
+   }catch(error){if(pendingPhotos.has(id)){status.className='error';status.textContent=error.message;$('#upload-error').textContent=file.name+': '+error.message;message(error.message,true);}}
    finally{pendingPhotos.delete(id);ready();}
   };
   const job=photoQueue.then(prepare);photoQueue=job.catch(()=>{});return job;
  });
- await Promise.all(jobs);
+ try{await Promise.all(jobs);}finally{if(version===referencePickerVersion)input.value='';}
 };
-$('#setting').onchange=async event=>{const version=++settingVersion;setting=null;showSetting();settingLoading=true;ready();try{const encoded=event.target.files[0]?await loadImage(event.target.files[0]):null;if(version===settingVersion){setting=encoded;showSetting();}}catch(error){if(version===settingVersion){event.target.value='';message(error.message,true);}}finally{if(version===settingVersion){settingLoading=false;ready();}}};
+$('#setting').onchange=async event=>{const version=++settingVersion,input=event.target,file=input.files[0];setting=null;showSetting();$('#setting-error').textContent='';settingLoading=true;ready();try{const encoded=file?await loadImage(file):null;if(version===settingVersion){setting=encoded;showSetting();}}catch(error){if(version===settingVersion){$('#setting-error').textContent=error.message;message(error.message,true);}}finally{if(version===settingVersion){input.value='';settingLoading=false;ready();}}};
 function showSetting(){const root=$('#setting-preview');root.replaceChildren();if(!setting)return;const image=document.createElement('img');image.src='data:image/png;base64,'+setting;image.alt='Selected setting reference';const remove=document.createElement('button');remove.type='button';remove.textContent='Remove setting';remove.onclick=()=>{settingVersion++;setting=null;settingLoading=false;$('#setting').value='';showSetting();ready();};root.append(image,remove);}
 for(const field of ['#description','#prompt'])$(field).oninput=ready;
 $('#preview').onclick=async()=>{loading=true;ready();try{const result=await api('/api/preview',{references:refs.map(ref=>({image:ref.image,regions:ref.selection.regions})),characters:characters.map(name=>({name,description:$('#description').value})),settings:setting?[setting]:[],description:$('#description').value,prompt:$('#prompt').value,narration:$('#narration').value});tasks.unshift({id:result.id});message('Your scene is in the queue.');await update();}catch(error){message(error.message,true);}finally{loading=false;ready();render();}};

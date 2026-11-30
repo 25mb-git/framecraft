@@ -8,8 +8,8 @@
 <section id="create" aria-label="Create your scene">
 <div class="panel"><div class="section-heading"><h2>Your references</h2><p id="photo-count" role="status">0 of 2 photos</p></div>
 <label for="references" class="upload-zone"><strong>Add photos</strong><span>Choose from your phone or computer</span><small>iPhone photos, PNG, JPG, WebP · up to 20 MB each</small></label>
-<input id="references" class="file-input" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.heic,.heif,image/heic,image/heif,image/png,image/jpeg,image/webp">
-<div id="selectors"></div>
+<input id="references" class="file-input" type="file" multiple accept="image/*">
+<p id="upload-error" class="error" role="alert"></p><div id="selectors"></div>
 <div class="character-heading"><h3>Characters</h3><button id="add-character" class="text-button" type="button">Add character</button></div>
 <p class="hint">Keep a group together, or name and select each character separately.</p><div id="characters"></div><p id="character-error" class="error" role="status"></p>
 <details class="help"><summary>How to select characters</summary><p>Try Find characters for suggestions, or open Edit selections to draw manually. Choose a character name, draw a box or outline, then apply it. You can use the same photo for several characters, or add a second view. Keep up to six selections including the setting image.</p></details>
@@ -17,7 +17,7 @@
 <div class="panel"><h2>Set the scene</h2>
 <label for="description">What should stay the same?</label><textarea id="description" maxlength="500" rows="2" placeholder="Three small green figures, round heads, simple eyes. One wears a cap."></textarea><p class="hint">Describe the characters’ appearance and details to keep.</p>
 <label for="prompt">What happens, and where?</label><textarea id="prompt" maxlength="1200" rows="3" placeholder="They sit together at a tiny Tokyo sushi counter, reaching for their first bite."></textarea>
-<details class="optional"><summary>Setting photo <span>Optional</span></summary><label for="setting">Add a location reference</label><input id="setting" type="file" accept=".png,.jpg,.jpeg,.webp,.heic,.heif,image/heic,image/heif,image/png,image/jpeg,image/webp"><div id="setting-preview"></div></details>
+<details class="optional"><summary>Setting photo <span>Optional</span></summary><label for="setting">Add a location reference</label><input id="setting" type="file" accept="image/*"><p id="setting-error" class="error" role="alert"></p><div id="setting-preview"></div></details>
 <details class="optional"><summary>Narration <span>Optional</span></summary><label for="narration">A few words in English</label><input id="narration" maxlength="80" placeholder="A tiny taste of Tokyo."><p class="hint">Voiceover for a three-second clip. Characters do not lip-sync.</p></details>
 <div class="create-action"><button id="preview" class="primary" disabled>Create scene preview</button><p id="preview-help" class="hint" role="status">Add a photo to get started.</p></div>
 </div></section>
