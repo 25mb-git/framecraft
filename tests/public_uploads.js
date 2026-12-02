@@ -191,6 +191,51 @@ async function main() {
   await newer;
   assert.equal(reused.value, "");
 
+  // Canceling a replacement still clears its consumed picker, but never a newer choice.
+  const settingState = new ReferenceState();
+  settingState.setting = "visible-A";
+  const settingUploads = new PhotoUploads(
+    settingState,
+    api,
+    () => {},
+    () => {},
+  );
+  const settingInput = picker(["replacement-B"]);
+  const replacementB = settingUploads.addSetting(settingInput);
+  await waitFor(() => pending.has("replacement-B"));
+  settingUploads.removeSetting();
+  assert.equal(
+    settingInput.value,
+    "replacement-B",
+    "do not reset before File consumption",
+  );
+  await finish("replacement-B");
+  await replacementB;
+  assert.equal(settingState.setting, null);
+  assert.equal(
+    settingInput.value,
+    "",
+    "discarded consumed File can be selected again",
+  );
+
+  settingState.setting = "visible-A";
+  settingInput.files = [file("older-B")];
+  settingInput.value = "older-B";
+  const olderB = settingUploads.addSetting(settingInput);
+  await waitFor(() => pending.has("older-B"));
+  settingUploads.removeSetting();
+  settingInput.files = [file("newer-C")];
+  settingInput.value = "newer-C";
+  const newerC = settingUploads.addSetting(settingInput);
+  await finish("older-B");
+  await olderB;
+  assert.equal(settingInput.value, "newer-C");
+  assert.equal(settingState.settingPending, true);
+  await finish("newer-C");
+  await newerC;
+  assert.equal(settingState.setting, "newer-C");
+  assert.equal(settingInput.value, "");
+
   // Suggestions never mutate state before explicit acceptance and preserve other sources.
   const suggestions = new ReferenceState(),
     base = suggestions.characters[0];

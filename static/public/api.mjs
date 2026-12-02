@@ -70,6 +70,7 @@ export class PhotoUploads {
     this.queue = Promise.resolve();
     this.pickerVersions = new WeakMap();
     this.settingVersion = 0;
+    this.settingPickerVersions = new WeakMap();
     this.activeInputs = new Map();
     this.resetWhenIdle = new WeakSet();
   }
@@ -160,6 +161,9 @@ export class PhotoUploads {
       return;
     }
     const version = ++this.settingVersion;
+    // Removing a setting invalidates its result, not the File input's lifecycle.
+    const pickerVersion = (this.settingPickerVersions.get(input) || 0) + 1;
+    this.settingPickerVersions.set(input, pickerVersion);
     this.state.settingPending = true;
     this.onChange();
     try {
@@ -172,8 +176,9 @@ export class PhotoUploads {
       if (version === this.settingVersion)
         this.onError(error.message, "setting");
     } finally {
-      if (version === this.settingVersion) {
+      if (this.settingPickerVersions.get(input) === pickerVersion)
         input.value = "";
+      if (version === this.settingVersion) {
         this.state.settingPending = false;
         this.onChange();
       }
