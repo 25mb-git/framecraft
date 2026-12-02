@@ -1,7 +1,10 @@
 import {LIMITS} from './state.mjs';
 
 export class StudioAPI {
-  constructor(fetcher = fetch) { this.fetch = fetcher; this.csrf = ''; }
+  constructor(fetcher = (...args) => globalThis.fetch(...args)) {
+    this.fetch = fetcher;
+    this.csrf = '';
+  }
   async json(url, data) {
     const response = await this.fetch(url, data === undefined ? {} : {
       method: 'POST', headers: {'Content-Type': 'application/json', 'X-Framecraft-CSRF': this.csrf}, body: JSON.stringify(data),

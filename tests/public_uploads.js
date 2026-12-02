@@ -21,6 +21,14 @@ async function main() {
   const moduleURL = name => pathToFileURL(path.join(__dirname, '../static/public/', name)).href;
   const {ReferenceState, LIMITS} = await import(moduleURL('state.mjs'));
   const {PhotoUploads, StudioAPI} = await import(moduleURL('api.mjs'));
+  // Browser fetch is a Window method; an API instance must not become its receiver.
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = function () {
+    assert.equal(this, globalThis);
+    return Promise.resolve({ok: true, json: async () => ({csrf: 'ready'})});
+  };
+  try { assert.equal((await new StudioAPI().json('/api/session')).csrf, 'ready'); }
+  finally { globalThis.fetch = originalFetch; }
   const state = new ReferenceState(), first = state.characters[0];
   const pending = new Map(), errors = [];
   const api = {prepare: item => { const request = deferred(); pending.set(item.name, request); return request.promise; }};
