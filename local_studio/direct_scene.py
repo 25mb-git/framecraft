@@ -47,8 +47,8 @@ def create_scene(
     height=320,
     selection_metadata=None,
 ):
-    if not 1 <= len(originals) <= 4 or len(cropped) != len(originals) or len(settings) > 2:
-        raise ValueError("Use 1–4 character references and at most 2 setting references.")
+    if not 1 <= len(originals) <= 6 or len(cropped) != len(originals) or len(settings) > 2:
+        raise ValueError("Use 1–6 character references and at most 2 setting references.")
     if not description.strip() or not prompt.strip():
         raise ValueError("Describe the character or group and the new scene.")
     identity = description.strip()
@@ -152,13 +152,13 @@ def create_selected_scene(
     import hashlib
 
     if (
-        not 1 <= len(originals) <= 4
+        not 1 <= len(originals) <= 6
         or not 1 <= len(definitions) <= 3
         or len(selections) != len(originals)
         or len(settings) > 2
     ):
         raise ValueError(
-            "Use 1–4 photos, 1–3 named characters, and at most two setting references."
+            "Use 1–6 photos, 1–3 named characters, and at most two setting references."
         )
     if any(not isinstance(d, dict) or not isinstance(d.get("name"), str) for d in definitions):
         raise ValueError("Give each character a name and description.")
@@ -182,8 +182,8 @@ def create_selected_scene(
         metadata.append({"source_index": source_index, "source_hash": digest, "regions": regions})
         for region in regions:
             views[region["character"]].append((source_index, mask_region(image, region)))
-    if any(not items or len(items) > 4 for items in views):
-        raise ValueError("Select 1–4 views for every named character.")
+    if any(not items or len(items) > 6 for items in views):
+        raise ValueError("Select 1–6 views for every named character.")
     if sum(map(len, views)) + len(settings) > 6:
         raise ValueError(
             "Select at most six references in total, including setting images. Delete unused regions or remove a setting image."

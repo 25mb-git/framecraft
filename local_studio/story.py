@@ -54,8 +54,8 @@ class StoryStore:
             raise ValueError(
                 "Give your character a name (up to 80 characters) and a short description."
             )
-        if not 1 <= len(uploads) <= 4:
-            raise ValueError("Upload 1–4 reference images for each character.")
+        if not 1 <= len(uploads) <= 6:
+            raise ValueError("Upload 1–6 reference images for each character.")
         identifier = uuid.uuid4().hex
         folder = self.cast / identifier
         folder.mkdir()
@@ -227,7 +227,7 @@ def scene_references(draft, index, store):
             "Too many selected character and setting references; none will be silently discarded."
         )
     refs, description = store.references(scene["cast_ids"], budget=budget)
-    if scene.get("all_selected_refs"):
+    if scene.get("all_selected_refs") and not scene.get("group_reference"):
         names = [store.character(identifier)["name"] for identifier in scene["cast_ids"]]
         description = (
             f"There are exactly {len(names)} distinct named characters: {', '.join(names)}. Include each once. References with the same name are alternate views of one character, not additional characters. "

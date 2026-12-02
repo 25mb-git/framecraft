@@ -463,7 +463,7 @@ class StoryJobs(JobManager):
 def conditioning_references(references, scene_dir):
     """Bound every conditioning image without modifying preserved user assets."""
     if not 1 <= len(references) <= 6:
-        raise ValueError("Use up to four character and two setting references.")
+        raise ValueError("Use up to six references in total, including setting images.")
     folder = scene_dir / "conditioning"
     folder.mkdir(exist_ok=True)
     result = []

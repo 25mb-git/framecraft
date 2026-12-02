@@ -325,6 +325,43 @@ class PublicTests(unittest.TestCase):
                     self.assertIn("Smiski group", description)
                     self.assertEqual(len(draft["selection_metadata"]["sources"]), 2)
 
+    def test_six_views_of_one_character_reach_conditioning_without_truncation(self):
+        from local_studio.story import StoryStore, scene_references
+        from local_studio.story_jobs import conditioning_references
+
+        data = request_data()
+        data["characters"] = [{"name": "Green figure", "description": "A green figure"}]
+        reference = data["references"][0]
+        data["references"] = [reference for _ in range(6)]
+        task = self.service.create_preview(self.owner, data)
+        row = self.service.owned_task(self.owner, task)
+        store = StoryStore(self.service._workspace(self.owner))
+        draft = store.load(row["draft"])
+        self.assertEqual(store.character(draft["cast_ids"][0])["count"], 6)
+        refs, labels = scene_references(draft, 0, store)
+        self.assertEqual(len(refs), 6)
+        self.assertIn("Reference image 6", labels)
+        self.assertNotIn("exactly 1", labels)
+        folder = store.stories / draft["id"] / "conditioning-test"
+        folder.mkdir()
+        self.assertEqual(len(conditioning_references(refs, folder)), 6)
+        self.service.cancel(self.owner, task)
+        data["settings"] = [reference["image"]]
+        with self.assertRaises(PublicError):
+            self.service.create_preview(self.owner, data)
+        data["references"] = data["references"][:5]
+        task = self.service.create_preview(self.owner, data)
+        draft = store.load(self.service.owned_task(self.owner, task)["draft"])
+        refs, labels = scene_references(draft, 0, store)
+        self.assertEqual(len(refs), 6)
+        self.assertIn("Reference image 6 shows the desired setting", labels)
+
+    def test_empty_selected_sources_are_rejected(self):
+        data = request_data()
+        data["references"][0] = {"image": data["references"][0]["image"], "regions": []}
+        with self.assertRaises(PublicError):
+            self.service.create_preview(self.owner, data)
+
 
 class BrowserUploadTests(unittest.TestCase):
     def test_deferred_upload_ordering(self):

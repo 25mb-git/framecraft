@@ -22,7 +22,7 @@ from .story import StoryStore, production_fingerprint
 from .story_jobs import StoryJobs
 
 TTL = 24 * 3600
-MAX_BODY = 9 * 1024 * 1024
+MAX_BODY = 20 * 1024 * 1024
 MAX_UPLOAD = 2 * 1024 * 1024
 MAX_STORAGE = 512 * 1024 * 1024
 MAX_SESSIONS = 40
@@ -229,7 +229,10 @@ class PublicService:
                 if len(parsed["characters"]) == 1:
                     # One slot may describe a whole group or multiple views of it.
                     # Keep its names/geometry, without forcing a one-figure scene.
-                    draft["scenes"][0]["all_selected_refs"] = False
+                    draft["scenes"][0]["group_reference"] = True
+            draft["scenes"][0]["all_selected_refs"] = True
+            if parsed["legacy"]:
+                draft["scenes"][0]["group_reference"] = True
             draft["references_reviewed"] = True
             store.save(draft)
             shutil.rmtree(staging)
@@ -518,11 +521,13 @@ def parse_request(request):
     settings = request.get("settings", [])
     if (
         not isinstance(refs, list)
-        or not 1 <= len(refs) <= 2
+        or not 1 <= len(refs) <= 6
         or not isinstance(settings, list)
         or len(settings) > 1
     ):
-        raise PublicError("Use one or two character references and at most one setting image.")
+        raise PublicError(
+            "Use up to six source photos and one setting image, within six total reference views."
+        )
     if any(
         not isinstance(ref, dict) or set(ref) not in ({"image", "region"}, {"image", "regions"})
         for ref in refs
@@ -547,6 +552,8 @@ def parse_request(request):
         names.append(character["name"].strip().casefold())
     if len(set(names)) != len(names):
         raise PublicError("Give each character a different name.")
+    if any(not ref.get("regions", [ref.get("region")]) for ref in refs):
+        raise PublicError("Each included source photo needs at least one selected view.")
     count = sum(
         len(ref.get("regions", [ref.get("region")]))
         if isinstance(ref.get("regions", []), list)
