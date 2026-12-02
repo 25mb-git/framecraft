@@ -92,6 +92,17 @@ async function main() {
   assert.equal(state.payload('Cat', 'Tokyo', '').references.length, 5);
   uploads.removeSetting();
 
+  // Removing the last view frees capacity without requiring hidden source cleanup.
+  const freshCharacter = state.addCharacter('New subject');
+  const oldSources = new Set(state.sources.filter(source => source.regions.length).map(source => source.id));
+  const freshPhoto = uploads.add(freshCharacter.id, picker(['new-subject']));
+  await finish('new-subject'); await freshPhoto;
+  assert.equal(state.views(freshCharacter.id).length, 1);
+  assert.equal(state.sources.length, 6);
+  for (const id of oldSources) assert.ok(state.source(id), 'a source with existing views must stay');
+  assert.equal(state.views(first.id).length, 5);
+  state.removeCharacter(freshCharacter.id);
+
   // Canceled work and stale failures do not resurrect views or remove existing photos.
   const cancel = uploads.add(first.id, picker(['cancel']));
   await waitFor(() => pending.has('cancel'));

@@ -76,7 +76,13 @@ export class ReferenceState {
     }
     if (this.usedCapacity() > LIMITS.views) throw new Error("Reference capacity changed while uploading. Remove an unused view and try again.");
     if (!source) {
-      if (this.sources.length >= LIMITS.sources) throw new Error('The source library holds six photos. Remove an unused source photo before adding a different one.');
+      if (this.sources.length >= LIMITS.sources) {
+        // Removing a last view frees its slot. Reclaim only an unreferenced
+        // source when needed; a source still used by any character stays intact.
+        const unused = this.sources.findIndex(item => !item.regions.length);
+        if (unused < 0) throw new Error('All six source photos still have views. Remove a view before adding another photo.');
+        this.sources.splice(unused, 1);
+      }
       source = {id: this.id('source'), filename: upload.file.name, image, digest, regions: [], dirty: false};
       this.sources.push(source);
     }
