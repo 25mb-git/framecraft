@@ -54,7 +54,7 @@ class StoryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.update_character(self.character["id"], 0, True)
         with self.assertRaises(ValueError):
-            self.store.add_character("Too many", "", [image_bytes()] * 5)
+            self.store.add_character("Too many", "", [image_bytes()] * 7)
         with self.assertRaises(ValueError):
             self.store.character("../../elsewhere")
 

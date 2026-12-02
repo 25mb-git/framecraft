@@ -71,6 +71,13 @@ class PublicTests(unittest.TestCase):
             409,
         )
 
+    def test_public_modules_are_served_only_from_explicit_asset_routes(self):
+        for name in ["state", "api", "dom", "references", "editor", "results"]:
+            response = self.client.get("/assets/" + name + ".mjs")
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("text/javascript", response.headers["content-type"])
+        self.assertEqual(self.client.get("/assets/secret.mjs").status_code, 404)
+
     def test_csrf_body_and_cookie(self):
         self.assertEqual(self.client.post("/api/preview", json=request_data()).status_code, 403)
         self.assertEqual(

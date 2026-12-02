@@ -1,87 +1,143 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Framecraft — Create a scene</title>
-  <link rel="stylesheet" href="/assets/style.css">
-  <script type="module" src="/assets/app.js"></script>
-</head>
-<body>
-<main>
-  <header>
-    <a class="brand" href="/">Framecraft<span>Character to film</span></a>
-    <span class="machine">Running on a Mac mini</span>
-  </header>
-  <div class="page-heading">
-    <div><h1>Make their next scene.</h1><p>Your photos, a new setting, a short film.</p></div>
-    <ol class="steps" aria-label="How it works">
-      <li><span aria-hidden="true">1</span>Characters</li>
-      <li><span aria-hidden="true">2</span>Scene</li>
-      <li><span aria-hidden="true">3</span>Review &amp; animate</li>
-    </ol>
-  </div>
-  <div class="workspace">
-    <section id="create" aria-label="Create your scene">
-      <div class="panel">
-        <div class="section-heading">
-          <h2>Your characters</h2>
-          <p id="reference-capacity" role="status">0 of 6 reference slots used</p>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Framecraft — Create a scene</title>
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script type="module" src="/assets/app.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a class="brand" href="/">Framecraft<span>Character to film</span></a>
+        <span class="machine">Running on a Mac mini</span>
+      </header>
+      <div class="page-heading">
+        <div>
+          <h1>Make their next scene.</h1>
+          <p>Your photos, a new setting, a short film.</p>
         </div>
-        <p class="hint">Add several photos inside the same character for different views. Use Add character for someone different.</p>
-        <div id="photo-inputs" hidden></div>
-        <div id="characters"></div>
-        <button id="add-character" class="text-button" type="button">Add character</button>
-        <p class="hint">Up to three characters and six views in total. A setting photo uses one slot. iPhone photos, PNG, JPG and WebP, up to 20 MB each.</p>
-        <details class="help">
-          <summary>Shared photos and group selections</summary>
-          <p>One photo can show several characters. Open Edit / split characters to draw their regions or try Find characters. Assign each region to the right name. Removing a view only removes it from that character; removing a source photo removes every view made from it.</p>
-          <div id="source-library"></div>
-        </details>
+        <ol class="steps" aria-label="How it works">
+          <li><span aria-hidden="true">1</span>Characters</li>
+          <li><span aria-hidden="true">2</span>Scene</li>
+          <li><span aria-hidden="true">3</span>Review &amp; animate</li>
+        </ol>
       </div>
-      <div class="panel">
-        <h2>Set the scene</h2>
-        <label for="description">What should stay the same?</label>
-        <textarea id="description" maxlength="500" rows="2" placeholder="Three small green figures, round heads, simple eyes. One wears a cap."></textarea>
-        <p class="hint">Describe the characters’ appearance and details to keep.</p>
-        <label for="prompt">What happens, and where?</label>
-        <textarea id="prompt" maxlength="1200" rows="3" placeholder="They sit together at a tiny Tokyo sushi counter, reaching for their first bite."></textarea>
-        <details class="optional">
-          <summary>Setting photo <span>Optional</span></summary>
-          <label for="setting">Add a location reference</label>
-          <input id="setting" type="file" accept="image/*">
-          <p id="setting-error" class="error" role="alert"></p>
-          <div id="setting-preview"></div>
-        </details>
-        <details class="optional">
-          <summary>Narration <span>Optional</span></summary>
-          <label for="narration">A few words in English</label>
-          <input id="narration" maxlength="80" placeholder="A tiny taste of Tokyo.">
-          <p class="hint">Voiceover for a three-second clip. Characters do not lip-sync.</p>
-        </details>
-        <div class="create-action">
-          <button id="preview" class="primary" disabled>Create scene preview</button>
-          <p id="preview-help" class="hint" role="status">Add photos inside your first character to get started.</p>
+      <div class="workspace">
+        <section id="create" aria-label="Create your scene">
+          <div class="panel">
+            <div class="section-heading">
+              <h2>Your characters</h2>
+              <p id="reference-capacity" role="status">
+                0 of 6 reference slots used
+              </p>
+            </div>
+            <p class="hint">
+              Add several photos inside the same character for different views.
+              Use Add character for someone different.
+            </p>
+            <div id="photo-inputs" hidden></div>
+            <div id="characters"></div>
+            <button id="add-character" class="text-button" type="button">
+              Add character
+            </button>
+            <p class="hint">
+              Up to three characters and six views in total. A setting photo
+              uses one slot. iPhone photos, PNG, JPG and WebP, up to 20 MB each.
+            </p>
+            <details class="help">
+              <summary>Shared photos and group selections</summary>
+              <p>
+                One photo can show several characters. Open Edit / split
+                characters to draw their regions or try Find characters. Assign
+                each region to the right name. Removing a view only removes it
+                from that character; removing a source photo removes every view
+                made from it.
+              </p>
+              <div id="source-library"></div>
+            </details>
+          </div>
+          <div class="panel">
+            <h2>Set the scene</h2>
+            <label for="description">What should stay the same?</label>
+            <textarea
+              id="description"
+              maxlength="500"
+              rows="2"
+              placeholder="Three small green figures, round heads, simple eyes. One wears a cap."
+            ></textarea>
+            <p class="hint">
+              Describe the characters’ appearance and details to keep.
+            </p>
+            <label for="prompt">What happens, and where?</label>
+            <textarea
+              id="prompt"
+              maxlength="1200"
+              rows="3"
+              placeholder="They sit together at a tiny Tokyo sushi counter, reaching for their first bite."
+            ></textarea>
+            <details class="optional">
+              <summary>Setting photo <span>Optional</span></summary>
+              <label for="setting">Add a location reference</label>
+              <input id="setting" type="file" accept="image/*" />
+              <p id="setting-error" class="error" role="alert"></p>
+              <div id="setting-preview"></div>
+            </details>
+            <details class="optional">
+              <summary>Narration <span>Optional</span></summary>
+              <label for="narration">A few words in English</label>
+              <input
+                id="narration"
+                maxlength="80"
+                placeholder="A tiny taste of Tokyo."
+              />
+              <p class="hint">
+                Voiceover for a three-second clip. Characters do not lip-sync.
+              </p>
+            </details>
+            <div class="create-action">
+              <button id="preview" class="primary" disabled>
+                Create scene preview
+              </button>
+              <p id="preview-help" class="hint" role="status">
+                Add photos inside your first character to get started.
+              </p>
+            </div>
+          </div>
+        </section>
+        <aside class="results" aria-label="Scene previews and films">
+          <div class="results-heading">
+            <h2>Your results</h2>
+            <span class="chip">3-second films</span>
+          </div>
+          <p id="message" role="status" aria-live="polite"></p>
+          <section id="jobs"></section>
+        </aside>
+      </div>
+      <footer>
+        <p>
+          One job runs at a time, so you may need to wait a few minutes. Your
+          images are processed on this Mac mini and expire with your results
+          after 24 hours.
+        </p>
+        <p>
+          No account needed. Keep this browser session to return to your
+          results.
+        </p>
+      </footer>
+      <dialog id="photo-editor" aria-labelledby="editor-title">
+        <div class="editor-heading">
+          <h2 id="editor-title">Edit photo</h2>
+          <button id="editor-close" type="button">Close editor</button>
         </div>
-      </div>
-    </section>
-    <aside class="results" aria-label="Scene previews and films">
-      <div class="results-heading"><h2>Your results</h2><span class="chip">3-second films</span></div>
-      <p id="message" role="status" aria-live="polite"></p>
-      <section id="jobs"></section>
-    </aside>
-  </div>
-  <footer>
-    <p>One job runs at a time, so you may need to wait a few minutes. Your images are processed on this Mac mini and expire with your results after 24 hours.</p>
-    <p>No account needed. Keep this browser session to return to your results.</p>
-  </footer>
-  <dialog id="photo-editor" aria-labelledby="editor-title">
-    <div class="editor-heading"><h2 id="editor-title">Edit photo</h2><button id="editor-close" type="button">Done</button></div>
-    <p id="editor-notice" class="hint" role="status">Select names before drawing. Apply changes before closing.</p>
-    <button id="find-characters" type="button">Find characters</button>
-    <div id="suggestions" class="suggestions"></div>
-    <div id="editor-body"></div>
-  </dialog>
-</main>
-</body>
+        <p id="editor-notice" class="hint" role="status">
+          Select names before drawing. Apply changes before closing.
+        </p>
+        <button id="find-characters" type="button">Find characters</button>
+        <div id="suggestions" class="suggestions"></div>
+        <div id="editor-body"></div>
+      </dialog>
+    </main>
+  </body>
 </html>
