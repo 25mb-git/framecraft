@@ -78,7 +78,9 @@ FRAMECRAFT_PUBLIC_SECURE_COOKIES=0 ./scripts/run_public.sh
 
 Open http://127.0.0.1:8504 for a local check. For public HTTPS hosting, set `FRAMECRAFT_PUBLIC_ORIGIN` to the exact public origin (including its port) and `FRAMECRAFT_PUBLIC_SECURE_COOKIES=1`, then forward that HTTPS endpoint to loopback port 8504. Run one server process. The private app remains on port 8503.
 
-Visitors can add one or two photos together or one at a time, plus one setting image. Each photo has a Remove button; adding another preserves existing selections. They can add or remove up to three named characters, and draw separate selections for them on the same photo. All selected regions become references (up to six including the setting). They can generate a scene preview, and approve it for a three-second video with optional short English narration. iPhone HEIC/HEIF, JPEG, PNG and WebP photos up to 20 MB and 50 million pixels are accepted and automatically resized. Orientation is corrected and embedded metadata is removed; RAW files and videos are not supported. No private library, logs, or settings are served.
+Start with a named character card and add photos inside it. Add another view keeps the same identity; Add character creates someone different. You can use up to six source photos and six selected views in total, including the optional setting photo. Whole-photo views work without cropping. Remove view affects only that character; source-photo removal is a separate action in Shared photos and group selections.
+
+Use Edit view to open the single photo editor. For a shared/group photo, assign different regions to existing or new character names, manually or with Find characters. Suggestions require review before use. iPhone HEIC/HEIF, JPEG, PNG and WebP photos up to 20 MB and 50 million pixels are accepted and automatically resized. Orientation is corrected and embedded metadata is removed; RAW files and videos are not supported.
 
 Visitor workspaces and queue state live in ignored `public_data/`; `FRAMECRAFT_PUBLIC_DATA` can choose another separate directory. Sessions expire after 24 hours; a background cleanup runs every minute and waits for any active worker to stop before deleting its files. Keep the browser cookie to revisit results.
 
@@ -99,3 +101,7 @@ The executable is stored in ignored `runtime/`. No model download or cloud accou
 Use Find characters on a photo, review the suggestions, and choose which ones to keep. Assign an existing name for another view of that character, or give a new character a name. Use selected characters replaces selections on that photo only; Dismiss leaves them alone. Adjust any accepted outline in Edit selections. Suggestions can merge or miss figures, so they are never applied automatically. The preview thumbnail uses the same outline or labeled box that will be applied.
 
 The authenticated finder accepts only normalized photos, runs one bounded request at a time with a 15-second timeout, and removes its temporary image afterwards. It returns up to six proposals for review; the existing three-character/six-reference limits still apply.
+
+### Public interface source map
+
+`static/public/app.js` connects the screen. The adjacent modules separate reference state (`state.mjs`), network and upload lifecycle (`api.mjs`), character cards (`references.mjs`), the single photo editor and suggestions (`editor.mjs`), results (`results.mjs`), and shared DOM helpers (`dom.mjs`). Character IDs stay stable during uploads; only the final request converts them to the model's ordered character list. The server validates the six-view budget again before writing a draft.

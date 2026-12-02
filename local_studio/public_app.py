@@ -18,6 +18,12 @@ from .public_service import PublicService, PublicError, MAX_BODY
 COOKIE = "framecraft_visitor"
 STATIC = {
     "app.js": ("static/public/app.js", "text/javascript"),
+    "state.mjs": ("static/public/state.mjs", "text/javascript"),
+    "api.mjs": ("static/public/api.mjs", "text/javascript"),
+    "dom.mjs": ("static/public/dom.mjs", "text/javascript"),
+    "references.mjs": ("static/public/references.mjs", "text/javascript"),
+    "editor.mjs": ("static/public/editor.mjs", "text/javascript"),
+    "results.mjs": ("static/public/results.mjs", "text/javascript"),
     "style.css": ("static/public/style.css", "text/css"),
     "canvas.js": ("static/selection/canvas.js", "text/javascript"),
     "canvas.html": ("static/selection/canvas.html", "text/html"),

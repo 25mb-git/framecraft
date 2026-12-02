@@ -1,67 +1,150 @@
-// Run the actual browser handlers with controlled, deferred preparation responses.
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const source=fs.readFileSync(path.join(__dirname,'../static/public/app.js'),'utf8').replace(/^import .*;\n/,'');
-function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};}
-function element(){return {value:'scene',children:[],append(...items){this.children.push(...items);},replaceChildren(){this.children=[];},attachShadow(){return element();},remove(){this.removed=true;},setAttribute(){}};}
-async function main(){
- const elements=new Map(),pending=new Map(),mounts=[];let submitted,lastRaw;
- const document={querySelector(key){if(!elements.has(key))elements.set(key,element());return elements.get(key);},createElement:element};
- const $=key=>document.querySelector(key);
- const fetch=async(url,options)=>{if(url==='/api/photos/prepare'){if(options.body.arrayBuffer)lastRaw=Buffer.from(await options.body.arrayBuffer());const item=deferred();pending.set(options.body.name,item);return item.promise;}if(url==='/api/preview'){submitted=JSON.parse(options.body);return {ok:true,json:async()=>({id:'test'})};}return {ok:true,text:async()=>'',json:async()=>({csrf:'test',tasks:[]})};};
- const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
- const state=await new AsyncFunction('document','fetch','crypto','mountSelector','setInterval',source+'\nreturn {reviewSuggestions,selectionSnapshot,get refs(){return refs;},get setting(){return setting;},get refsLoading(){return refsLoading;},get settingLoading(){return settingLoading;}};')(document,fetch,require('node:crypto').webcrypto,props=>{mounts.push(props);return ()=>{};},()=>{});
- const trigger=(id,names,type='image/png')=>{const target=$(id);target.value='picker:'+names.join(',');target.files=names.map(name=>({name,type,size:100}));return target.onchange({target});};
- const waitFor=async name=>{for(let i=0;i<100&&!pending.has(name);i++)await new Promise(r=>setImmediate(r));assert.ok(pending.has(name),name);};
- const finish=async(name,image=name)=>{await waitFor(name);pending.get(name).resolve({ok:true,json:async()=>({image})});};
- const select=(ref,regions,dirty=false)=>{const props=[...mounts].reverse().find(p=>p.data.image.endsWith(ref.image));props.setStateValue('selection',{source_hash:ref.selection.source_hash,regions,dirty});};
- const region=character=>({character,kind:'box',points:[[character/3,0],[(character+1)/3,1]]});
- let job=trigger('#references',['A']);assert.equal($('#references').value,'picker:A','retain picker until its File is consumed');await finish('A');await job;
- const original=state.refs[0];assert.ok(original.editor.open);select(original,[region(0)]);const originalSelection=JSON.stringify(original.selection);
- job=trigger('#references',['B']);assert.equal($('#preview').disabled,true);await finish('B');await job;
- assert.equal(state.refs.length,2);assert.equal(original.editor.open,false);original.editor.open=true;original.editor.ontoggle();assert.equal(state.refs[1].editor.open,false);assert.equal(JSON.stringify(state.refs[0].selection),originalSelection);assert.equal($('#references').value,'');
- await trigger('#references',['overflow']);assert.equal(state.refs.length,2);assert.match($('#message').textContent,/two photos/);assert.ok(!pending.has('overflow'));
- original.card.children[1].onclick();assert.equal(state.refs[0].filename,'B');
- job=trigger('#references',['C']);await finish('C');await job;assert.deepEqual(state.refs.map(r=>r.filename),['B','C']);
- state.refs[1].card.children[1].onclick();job=trigger('#references',['B-again']);await finish('B-again','B');await job;assert.equal(state.refs.length,1);assert.match($('#message').textContent,/already added/);
- job=trigger('#references',['late']);await waitFor('late');const lateCard=$('#selectors').children.at(-1);lateCard.children[1].onclick();pending.get('late').reject(new Error('stale failure'));await job;assert.equal(state.refs.length,1);assert.notEqual($('#message').textContent,'stale failure');
- job=trigger('#references',['cancelled']);await waitFor('cancelled');$('#selectors').children.at(-1).children[1].onclick();await finish('cancelled');await job;assert.equal(state.refs.length,1);
- $('#add-character').onclick();$('#add-character').onclick();assert.equal(mounts.at(-1).data.characters.length,3);assert.equal(state.refs[0].selection.regions.length,1);assert.equal($('#preview').disabled,true);
- select(state.refs[0],[region(0),region(1),region(2)],true);assert.equal($('#preview').disabled,true);assert.match($('#preview-help').textContent,/Apply/);state.refs[0].editor.open=false;state.refs[0].editor.open=true;assert.equal(state.refs[0].selection.dirty,true);
- select(state.refs[0],[region(0),region(1),region(2)]);assert.equal($('#preview').disabled,false);
- await $('#preview').onclick();assert.equal(submitted.references[0].regions.length,3);assert.equal(submitted.characters.length,3);
- $('#characters').children[1].children[1].onclick();assert.deepEqual(state.refs[0].selection.regions.map(r=>r.character),[0,1]);assert.equal(mounts.at(-1).data.characters.length,2);assert.equal(state.refs[0].selection.regions[1].points[0][0],2/3,'remaining crop survives character reindex');
- $('#add-character').onclick();assert.deepEqual(mounts.at(-1).data.characters,['Character 1','Character 3','Character 2'],'reuse an available default name after removing the middle slot');
- select(state.refs[0],[region(0),region(1),region(2)]);
- const duplicate=$('#characters').children[2].children[0];duplicate.value='  CHARACTER 1  ';duplicate.oninput();assert.equal($('#preview').disabled,true);assert.match($('#character-error').textContent,/different name/);
- duplicate.value='New character';duplicate.oninput();assert.equal($('#preview').disabled,false);assert.equal($('#character-error').textContent,'');
- const a=trigger('#setting',['settingA']);const b=trigger('#setting',['settingB']);await finish('settingB');await b;pending.get('settingA').reject(new Error('old setting error'));await a;assert.equal(state.setting,'settingB');assert.notEqual($('#message').textContent,'old setting error');
- const c=trigger('#setting',['settingC']);await trigger('#setting',[]);await finish('settingC');await c;assert.equal(state.setting,null);
- const jpeg=trigger('#setting',['PHOTO.JPEG'],'');await finish('PHOTO.JPEG');await jpeg;assert.equal(state.setting,'PHOTO.JPEG');
- const heic=trigger('#setting',['phone.HEIC'],'image/heic');await finish('phone.HEIC');await heic;assert.equal(state.setting,'phone.HEIC');
- const invalid=trigger('#setting',['bad.png'],'');pending.get('bad.png').resolve({ok:false,json:async()=>({error:'This photo could not be opened.'})});await invalid;assert.equal(state.setting,null);assert.match($('#setting-error').textContent,/could not be opened/);
- const generic=trigger('#setting',['library-photo'],'application/octet-stream');await finish('library-photo');await generic;assert.equal(state.setting,'library-photo','generic MIME goes to actual-byte validation');
- const unknown=trigger('#setting',['photo.jpeg'],'application/x-unknown');await finish('photo.jpeg');await unknown;assert.equal(state.setting,'photo.jpeg');
- const newerA=trigger('#setting',['old-picker']);const newerB=trigger('#setting',['new-picker']);await finish('old-picker');await newerA;assert.equal($('#setting').value,'picker:new-picker','old completion cannot clear the newer picker');await finish('new-picker');await newerB;assert.equal($('#setting').value,'');
- // A setting completion must not enable generation while an appended photo is pending.
- const last=trigger('#references',['last']);await waitFor('last');const setting=trigger('#setting',['s']);await finish('s');await setting;assert.equal($('#preview').disabled,true);await finish('last');await last;
- state.refs.slice().forEach(ref=>ref.card.children[1].onclick());const batch=trigger('#references',['batchX','batchY']);await finish('batchX');await finish('batchY');await batch;assert.deepEqual(state.refs.map(ref=>ref.filename),['batchX','batchY']);
- // Suggestions are review-only until explicit acceptance, and stale edits cannot be overwritten.
- while($('#characters').children.length>1)$('#characters').children.at(-1).children[1].onclick();
- const target=state.refs[0],other=state.refs[1],before=JSON.stringify(target.selection),otherBefore=JSON.stringify(other.selection);
- const result={source_hash:target.selection.source_hash,candidates:[0,1,2].map(i=>({region:region(i),thumbnail:'AAAA',label:'Box suggestion'}))};
- state.reviewSuggestions(target,result,state.selectionSnapshot());assert.equal(JSON.stringify(target.selection),before);assert.equal($('#preview').disabled,true);target.suggestionPanel.children.at(-1).onclick();assert.equal(JSON.stringify(target.selection),before);
- state.reviewSuggestions(target,result,state.selectionSnapshot());const stalePanel=target.suggestionPanel;select(target,[region(0)],true);stalePanel.children.at(-2).onclick();assert.equal(target.selection.dirty,true);assert.match($('#message').textContent,/changed/);
- select(target,[region(0)]);state.reviewSuggestions(target,result,state.selectionSnapshot());const panel=target.suggestionPanel;for(const row of panel.children.slice(2,5))row.children[1].children[0].children[0].checked=true;panel.children.at(-2).onclick();
- assert.equal(target.selection.regions.length,3);assert.deepEqual(target.selection.regions.map(r=>r.character),[0,1,2]);assert.equal(JSON.stringify(other.selection),otherBefore);assert.equal($('#characters').children.length,3);assert.equal(target.reviewing,false);
- assert.deepEqual($('#characters').children.map(label=>label.children[0].value),['Character 1','Character 2','Character 3'],'initial suggestions allocate the lowest unused names');
- state.reviewSuggestions(target,result,state.selectionSnapshot());const followup=target.suggestionPanel;assert.deepEqual(followup.children.slice(2,5).map(row=>row.children[1].children[1].children[0].value),['0','1','2'],'follow-up suggestions default to existing characters');followup.children.at(-1).onclick();
- select(target,[region(0),region(1),{...region(2),points:[[.7,0],[1,.9]]}],true);assert.equal($('#preview').disabled,true);select(target,target.selection.regions);assert.equal(target.selection.dirty,false);
- // A failed library upload stays visible next to its photo without discarding the other photo.
- const retained=state.refs[1];state.refs[0].card.children[1].onclick();const badLibrary=trigger('#references',['library.HEIC'],'application/octet-stream');await waitFor('library.HEIC');pending.get('library.HEIC').resolve({ok:false,json:async()=>({error:'This photo could not be opened.'})});await badLibrary;assert.ok(state.refs.includes(retained));assert.match($('#upload-error').textContent,/library.HEIC/);const failed=$('#selectors').children.at(-1);assert.match(failed.children[2].textContent,/could not be opened/);failed.children[1].onclick();assert.equal(failed.removed,true);
- const library=trigger('#references',['valid-library'],'application/octet-stream');await finish('valid-library');await library;assert.ok(state.refs.includes(retained));assert.equal(state.refs.length,2);
- const pngBytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64');
- const file=new (require('node:buffer').File)([pngBytes],'Library export',{type:'application/octet-stream'});const picker=$('#setting');picker.value='library-selection';picker.files=[file];const actualFile=picker.onchange({target:picker});assert.equal(picker.value,'library-selection');await finish('Library export');await actualFile;assert.deepEqual(lastRaw,pngBytes);assert.equal(picker.value,'');
- const html=fs.readFileSync(path.join(__dirname,'../static/public/index.html'),'utf8');assert.equal((html.match(/accept="image\/\*"/g)||[]).length,2);
- console.log('Append, remove, suggestions and photo-library upload regressions passed');
+// Test the same state and upload modules used by the browser, without a model or DOM.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const {pathToFileURL} = require('node:url');
+const fs = require('node:fs');
+const {File} = require('node:buffer');
+
+function deferred() {
+  let resolve, reject;
+  const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
+  return {promise, resolve, reject};
 }
-main().catch(error=>{console.error(error);process.exitCode=1;});
+async function waitFor(condition) {
+  for (let i = 0; i < 200 && !condition(); i++) await new Promise(resolve => setImmediate(resolve));
+  assert.ok(condition(), 'expected asynchronous step');
+}
+const file = name => ({name, size: 100, type: 'application/octet-stream'});
+const picker = names => ({files: names.map(file), value: names.join(',')});
+
+async function main() {
+  const moduleURL = name => pathToFileURL(path.join(__dirname, '../static/public/', name)).href;
+  const {ReferenceState, LIMITS} = await import(moduleURL('state.mjs'));
+  const {PhotoUploads, StudioAPI} = await import(moduleURL('api.mjs'));
+  const state = new ReferenceState(), first = state.characters[0];
+  const pending = new Map(), errors = [];
+  const api = {prepare: item => { const request = deferred(); pending.set(item.name, request); return request.promise; }};
+  const uploads = new PhotoUploads(state, api, () => {}, (text, id) => errors.push({text, id}), async image => `digest:${image}`);
+  const finish = async (name, image = name) => { await waitFor(() => pending.has(name)); pending.get(name).resolve(image); };
+
+  // Several photos append to one stable identity, including a rename during loading.
+  const input = picker(['front', 'side']);
+  const firstUpload = uploads.add(first.id, input);
+  assert.equal(input.value, 'front,side');
+  state.renameCharacter(first.id, 'Coral cat');
+  await finish('front'); await finish('side'); await firstUpload;
+  assert.equal(input.value, '');
+  assert.equal(state.views(first.id).length, 2);
+  assert.equal(state.payload('A coral cat', 'Eating sushi', '').characters.length, 1);
+  const front = state.sources[0];
+  state.setRegions(front.id, [{characterId: first.id, kind: 'box', points: [[.1, .1], [.9, .9]]}], false);
+  const originalCrop = JSON.stringify(front.regions);
+  const third = uploads.add(first.id, picker(['back'])); await finish('back'); await third;
+  assert.equal(JSON.stringify(front.regions), originalCrop);
+  assert.equal(state.views(first.id).length, 3);
+  const duplicate = uploads.add(first.id, picker(['front-again'])); await finish('front-again', 'front'); await duplicate;
+  assert.equal(state.views(first.id).length, 3);
+  assert.match(errors.at(-1).text, /already a view/);
+
+  // Reusing a source for another character does not replace the first character's crop.
+  const second = state.addCharacter('Blue cat');
+  const shared = uploads.add(second.id, picker(['same-source'])); await finish('same-source', 'front'); await shared;
+  assert.equal(state.sources.length, 3);
+  assert.equal(state.views(second.id).length, 1);
+  assert.deepEqual(front.regions[0].points, [[.1, .1], [.9, .9]]);
+  state.removeView(front.id, second.id);
+  assert.equal(state.views(first.id).length, 3);
+  assert.equal(state.views(second.id).length, 0);
+
+  // Removing a character during an upload cannot redirect its result to a new character.
+  const removedInput = picker(['late']);
+  const removed = uploads.add(second.id, removedInput);
+  await waitFor(() => pending.has('late'));
+  state.removeCharacter(second.id);
+  const replacement = state.addCharacter('Replacement');
+  await finish('late'); await removed;
+  assert.equal(state.views(replacement.id).length, 0);
+  assert.equal(state.views(first.id).length, 3);
+  state.removeCharacter(replacement.id);
+
+  // Six views can all belong to one identity; settings consume the same capacity.
+  for (const name of ['fourth', 'fifth', 'sixth']) {
+    const job = uploads.add(first.id, picker([name])); await finish(name); await job;
+  }
+  assert.equal(state.usedCapacity(), LIMITS.views);
+  assert.equal(state.payload('Cat', 'Tokyo', '').references.length, 6);
+  await uploads.add(first.id, picker(['overflow']));
+  assert.equal(state.views(first.id).length, 6);
+  assert.ok(!pending.has('overflow'));
+  await uploads.addSetting(picker(['setting-overflow']));
+  assert.equal(state.setting, null);
+  state.removeView(state.sources.at(-1).id, first.id);
+  const setting = uploads.addSetting(picker(['setting'])); await finish('setting'); await setting;
+  assert.equal(state.usedCapacity(), 6);
+  assert.equal(state.payload('Cat', 'Tokyo', '').references.length, 5);
+  uploads.removeSetting();
+
+  // Canceled work and stale failures do not resurrect views or remove existing photos.
+  const cancel = uploads.add(first.id, picker(['cancel']));
+  await waitFor(() => pending.has('cancel'));
+  state.cancelUpload([...state.pending.keys()][0]);
+  const errorsBefore = errors.length;
+  pending.get('cancel').reject(new Error('late failure')); await cancel;
+  assert.equal(errors.length, errorsBefore);
+  assert.equal(state.views(first.id).length, 5);
+
+  // Old completion cannot clear a newer selection on the same persistent input.
+  state.removeView(state.sources.at(-2).id, first.id);
+  const reused = picker(['older']); const older = uploads.add(first.id, reused);
+  await waitFor(() => pending.has('older'));
+  reused.files = [file('newer')]; reused.value = 'newer';
+  const newer = uploads.add(first.id, reused);
+  await finish('older', 'front'); await older;
+  assert.equal(reused.value, 'newer');
+  await finish('newer', 'side'); await newer;
+  assert.equal(reused.value, '');
+
+  // Suggestions never mutate state before explicit acceptance and preserve other sources.
+  const suggestions = new ReferenceState(), base = suggestions.characters[0];
+  const [token] = suggestions.reserveUploads(base.id, [file('group')]);
+  const group = suggestions.completeUpload(token.id, 'group', 'group').source;
+  const before = suggestions.snapshot();
+  const proposed = [0, 1, 2].map(index => ({characterId: index === 0 ? base.id : 'new', newName: `Character ${index + 1}`, region: {kind: 'box', points: [[index / 3, 0], [(index + 1) / 3, 1]]}}));
+  assert.equal(suggestions.snapshot(), before);
+  suggestions.acceptSuggestions(group.id, before, proposed);
+  assert.equal(suggestions.characters.length, 3);
+  assert.equal(suggestions.payload('Three figures', 'Sushi', '').references[0].regions.length, 3);
+  const stale = suggestions.snapshot();
+  suggestions.renameCharacter(base.id, 'Renamed');
+  assert.throws(() => suggestions.acceptSuggestions(group.id, stale, proposed), /changed/);
+  const middle = suggestions.characters[1].id;
+  const otherPoints = JSON.stringify(group.regions[2].points);
+  suggestions.removeCharacter(middle);
+  assert.equal(group.regions.length, 2);
+  assert.equal(JSON.stringify(group.regions[1].points), otherPoints);
+  assert.deepEqual(suggestions.payload('Two figures', 'Sushi', '').references[0].regions.map(region => region.character), [0, 1]);
+
+  // Browser Files with blank or unknown MIME still reach authoritative byte validation.
+  const bytes = Buffer.from('image bytes handled by the server');
+  for (const type of ['', 'application/octet-stream', 'application/x-unknown', 'image/heic', 'image/jpeg']) {
+    const actual = new File([bytes], 'Library export', {type});
+    const client = new StudioAPI(async (_, options) => {
+      assert.deepEqual(Buffer.from(await options.body.arrayBuffer()), bytes);
+      return {ok: true, json: async () => ({image: 'prepared'})};
+    });
+    assert.equal(await client.prepare(actual), 'prepared');
+  }
+  const rejecting = new StudioAPI(async () => ({ok: false, json: async () => ({error: 'Unsupported image bytes'})}));
+  await assert.rejects(rejecting.prepare(file('not-a-photo')), /Unsupported image bytes/);
+  await assert.rejects(rejecting.prepare({size: LIMITS.uploadBytes + 1}), /20 MB/);
+
+  // The real input elements live outside re-rendered cards; imports stay local.
+  const html = fs.readFileSync(path.join(__dirname, '../static/public/index.html'), 'utf8');
+  const cards = fs.readFileSync(path.join(__dirname, '../static/public/references.mjs'), 'utf8');
+  assert.match(html, /id="photo-inputs" hidden/);
+  assert.match(cards, /querySelector\('#photo-inputs'\)\.append\(input\)/);
+  assert.match(html, /id="photo-editor"/);
+  assert.equal((html.match(/id="photo-editor"/g) || []).length, 1);
+  console.log('Character identity, six-view capacity, source reuse and upload lifecycle regressions passed');
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });
