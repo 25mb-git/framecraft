@@ -272,6 +272,8 @@ async function main() {
     editor.sourceId = "photo";
     editor.baseline = structuredClone({ regions: [region], dirty: false });
     editor.addedCharacters = [];
+    editor.createdReferences = new Set();
+    editor.externalReferences = new Map();
     editor.dialog.open = true;
     editor.precisePending = false;
     model.setRegions(
@@ -321,6 +323,36 @@ async function main() {
     1,
     "Discard preserves other photos",
   );
+  start();
+  model.source("photo").digest = "same-photo";
+  const otherCharacter = model.addCharacter();
+  const [pendingUpload] = model.reserveUploads(otherCharacter.id, [
+    { name: "same-photo.png" },
+  ]);
+  // Preparation finishes only after the first character's editor has changed its crop.
+  await Promise.resolve();
+  model.completeUpload(pendingUpload.id, "image", "same-photo");
+  const uploadedReference = structuredClone(
+    model.views(otherCharacter.id)[0].region,
+  );
+  const ownReference = {
+    ...region,
+    id: "editor-created",
+    points: [
+      [0.6, 0],
+      [1, 1],
+    ],
+  };
+  editor.createdReferences.add(ownReference.id);
+  model.source("photo").regions.push(ownReference);
+  editor.discard();
+  assert.deepEqual(
+    model.source("photo").regions,
+    [region, uploadedReference],
+    "Discard restores its baseline and preserves a concurrent same-photo upload",
+  );
+  assert.equal(model.views(otherCharacter.id).length, 1);
+  model.removeCharacter(otherCharacter.id);
   start();
   editor.precisePending = true;
   editor.save();

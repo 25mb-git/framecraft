@@ -37,6 +37,8 @@ export class PhotoEditor {
       dirty: source.dirty,
     });
     this.addedCharacters = [];
+    this.createdReferences = new Set();
+    this.externalReferences = new Map();
     this.precisePending = false;
     document.querySelector("#editor-unsaved").hidden = true;
     this.activeCharacterId = characterId;
@@ -70,14 +72,28 @@ export class PhotoEditor {
     this.dispose = null;
     this.onChange();
   }
+  rememberExternalReferences(source) {
+    const baselineIds = new Set(
+      this.baseline.regions.map((region) => region.id),
+    );
+    for (const region of source.regions)
+      if (
+        !baselineIds.has(region.id) &&
+        !this.createdReferences.has(region.id) &&
+        !this.externalReferences.has(region.id)
+      )
+        this.externalReferences.set(region.id, structuredClone(region));
+  }
   discard() {
     const source = this.state.source(this.sourceId);
-    if (source)
+    if (source) {
+      this.rememberExternalReferences(source);
       this.state.setRegions(
         source.id,
-        this.baseline.regions,
+        [...this.baseline.regions, ...this.externalReferences.values()],
         this.baseline.dirty,
       );
+    }
     for (const id of this.addedCharacters)
       if (!this.state.views(id).length) this.state.removeCharacter(id);
     this.close(true);
@@ -169,6 +185,7 @@ export class PhotoEditor {
       this.close();
       return;
     }
+    this.rememberExternalReferences(source);
     const key = this.editorKey(source);
     if (key === this.key) return;
     const version = ++this.renderVersion;
@@ -223,6 +240,11 @@ export class PhotoEditor {
       parentElement: root,
       setStateValue: (_, value) => {
         if (!this.state.source(source.id)) return;
+        this.rememberExternalReferences(source);
+        const existingIds = new Set(source.regions.map((region) => region.id));
+        for (const region of value.regions)
+          if (!existingIds.has(region.id))
+            this.createdReferences.add(region.id);
         this.state.setRegions(
           source.id,
           value.regions.map((region) => ({
@@ -436,6 +458,7 @@ export class PhotoEditor {
           const previousIds = new Set(
             this.state.characters.map((character) => character.id),
           );
+          this.rememberExternalReferences(source);
           this.state.acceptSuggestions(
             source.id,
             snapshot,
@@ -447,6 +470,8 @@ export class PhotoEditor {
                 region: row.region,
               })),
           );
+          for (const region of source.regions)
+            this.createdReferences.add(region.id);
           this.addedCharacters.push(
             ...this.state.characters
               .filter((character) => !previousIds.has(character.id))
