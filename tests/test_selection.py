@@ -39,7 +39,8 @@ class GeometryTests(unittest.TestCase):
             [],
             {},
             payload(image, [box(0, 0, 1)], True),
-            payload(image, [box(0, 0, 1), box(0, 0, 0.5)]),
+            payload(image, [box(0, 0, 1), box(0, 0, 1)]),
+            payload(image, [box(0, i / 7, (i + 1) / 7) for i in range(7)]),
             payload(image, [box(True, 0, 1)]),
             payload(image, [{"character": 0, "kind": [], "points": []}]),
             payload(image, [box(0, -0.01, 1)]),
@@ -55,6 +56,24 @@ class GeometryTests(unittest.TestCase):
                 validate_regions(value, digest, 1)
         with self.assertRaises(ValueError):
             validate_regions(payload(image, [box(0, 0, 1)]), "replaced-image", 1)
+
+    def test_repeated_character_regions_have_individual_ids_and_geometry(self):
+        image = source_image()
+        digest = hashlib.sha256(image).hexdigest()
+        regions = [
+            {**box(0, index / 3, (index + 1) / 3), "id": f"reference-{index}"} for index in range(3)
+        ]
+        result = validate_regions(payload(image, regions), digest, 1)
+        self.assertEqual([region["character"] for region in result], [0, 0, 0])
+        self.assertEqual([region["id"] for region in result], [region["id"] for region in regions])
+        for invalid in [
+            [{**regions[0], "id": "../unsafe"}],
+            [regions[0], {**regions[1], "id": regions[0]["id"]}],
+            [regions[0], {**regions[0], "id": "different-id"}],
+            [{**regions[0], "character": 1}],
+        ]:
+            with self.assertRaises(ValueError):
+                validate_regions(payload(image, invalid), digest, 1)
 
     def test_polygon_whitens_neighbor_inside_bounding_box(self):
         image = source_image()

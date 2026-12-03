@@ -15,20 +15,20 @@ def validate_regions(payload, source_hash, character_count):
     regions = payload.get("regions")
     if (
         not isinstance(regions, list)
-        or len(regions) > character_count
+        or len(regions) > 6
         or type(character_count) is not int
         or not 1 <= character_count <= 3
     ):
-        raise ValueError("Select at most one region per character in each photo.")
-    result, seen, shapes = [], set(), set()
+        raise ValueError("Select at most six reference regions in each photo.")
+    result, identifiers, shapes = [], set(), set()
     for region in regions:
         if not isinstance(region, dict):
             raise ValueError("Invalid region data.")
         character = region.get("character")
         kind = region.get("kind")
         points = region.get("points")
-        if type(character) is not int or not 0 <= character < character_count or character in seen:
-            raise ValueError("Assign each region to a different character in this photo.")
+        if type(character) is not int or not 0 <= character < character_count:
+            raise ValueError("Assign each reference to an existing character.")
         if (
             not isinstance(kind, str)
             or kind not in {"box", "polygon"}
@@ -65,10 +65,21 @@ def validate_regions(payload, source_hash, character_count):
                 raise ValueError("The outline crosses itself. Draw a simple closed outline.")
         shape = (kind, tuple(tuple(point) for point in clean))
         if shape in shapes:
-            raise ValueError("Draw a distinct region for each character in the photo.")
+            raise ValueError("Draw a distinct region for each reference in the photo.")
         shapes.add(shape)
-        seen.add(character)
-        result.append({"character": character, "kind": kind, "points": clean})
+        checked = {"character": character, "kind": kind, "points": clean}
+        if "id" in region:
+            identifier = region["id"]
+            if (
+                not isinstance(identifier, str)
+                or not 1 <= len(identifier) <= 80
+                or not all(c.isascii() and (c.isalnum() or c in "-_") for c in identifier)
+                or identifier in identifiers
+            ):
+                raise ValueError("Each reference needs a distinct valid identifier.")
+            identifiers.add(identifier)
+            checked["id"] = identifier
+        result.append(checked)
     return result
 
 

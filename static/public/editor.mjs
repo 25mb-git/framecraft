@@ -20,9 +20,10 @@ export class PhotoEditor {
       ),
     );
   }
-  async open(sourceId, characterId) {
+  async open(sourceId, characterId, viewId) {
     this.sourceId = sourceId;
     this.activeCharacterId = characterId;
+    this.activeViewId = viewId;
     this.key = "";
     this.dismiss();
     if (!this.dialog.open) this.dialog.showModal();
@@ -42,6 +43,7 @@ export class PhotoEditor {
       this.state.characters,
       source.regions,
       source.dirty,
+      this.state.usedCapacity(),
     ]);
   }
   async refresh() {
@@ -83,6 +85,7 @@ export class PhotoEditor {
       source_hash: source.digest,
       dirty: source.dirty,
       regions: source.regions.map((region) => ({
+        id: region.id,
         kind: region.kind,
         points: region.points,
         character: identities.indexOf(region.characterId),
@@ -94,6 +97,9 @@ export class PhotoEditor {
         image: `data:image/png;base64,${source.image}`,
         characters: this.state.characters.map((character) => character.name),
         selection,
+        multiple_references: true,
+        selected_reference: this.activeViewId,
+        max_regions: 6 - (this.state.usedCapacity() - source.regions.length),
         disabled: false,
       },
       parentElement: root,
@@ -102,24 +108,33 @@ export class PhotoEditor {
         this.state.setRegions(
           source.id,
           value.regions.map((region) => ({
+            id: region.id,
             kind: region.kind,
             points: region.points,
             characterId: identities[region.character],
           })),
           value.dirty,
         );
+        this.activeViewId = value.selected_reference ?? null;
+        this.activeCharacterId =
+          identities[value.active_character] || this.activeCharacterId;
         this.key = this.editorKey(source);
         this.onChange();
       },
     });
+    const requestedView = this.activeViewId;
     const chosen = identities.indexOf(this.activeCharacterId);
     if (chosen >= 0) {
       root.querySelector("#character").value = String(chosen);
       root.querySelector("#character").onchange();
     }
-    host.append(this.preciseControls(source, root, identities));
+    if (requestedView)
+      root._framecraftSelectionController.selectReference(requestedView);
+    else if (requestedView === null)
+      root.querySelector("#add-reference").onclick();
+    host.append(this.preciseControls(source, root));
   }
-  preciseControls(source, root, identities) {
+  preciseControls(source, root) {
     const details = element(
       "details",
       { className: "precision" },
@@ -162,26 +177,10 @@ export class PhotoEditor {
           this.notice("Use a nonempty box within 0–1.");
           return;
         }
-        const characterId =
-          identities[Number(root.querySelector("#character").value)];
-        this.state.setRegions(
-          source.id,
-          [
-            ...source.regions.filter(
-              (region) => region.characterId !== characterId,
-            ),
-            {
-              characterId,
-              kind: "box",
-              points: [
-                [left, top],
-                [right, bottom],
-              ],
-            },
-          ],
-          false,
-        );
-        this.onChange();
+        root._framecraftSelectionController.applyBox([
+          [left, top],
+          [right, bottom],
+        ]);
       }),
     );
     return details;

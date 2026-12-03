@@ -369,8 +369,69 @@ class PublicTests(unittest.TestCase):
         with self.assertRaises(PublicError):
             self.service.create_preview(self.owner, data)
 
+    def test_six_regions_in_one_photo_preserve_one_identity_and_all_crops(self):
+        from PIL import ImageDraw
+        from local_studio.story import StoryStore, scene_references
+
+        image = Image.new("RGB", (600, 120))
+        draw = ImageDraw.Draw(image)
+        colors = ["red", "green", "blue", "yellow", "purple", "orange"]
+        for index, color in enumerate(colors):
+            draw.rectangle((index * 100, 0, index * 100 + 99, 119), fill=color)
+        output = io.BytesIO()
+        image.save(output, "PNG")
+        regions = [
+            {
+                "id": f"view-{index}",
+                "character": 0,
+                "kind": "box",
+                "points": [[index / 6, 0], [(index + 1) / 6, 1]],
+            }
+            for index in range(6)
+        ]
+        for explicit_character in [True, False]:
+            data = request_data()
+            data["references"] = [
+                {"image": base64.b64encode(output.getvalue()).decode(), "regions": regions}
+            ]
+            if explicit_character:
+                data["characters"] = [
+                    {"name": "Same figure", "description": "Different views of the same figure"}
+                ]
+            task = self.service.create_preview(self.owner, data)
+            store = StoryStore(self.service._workspace(self.owner))
+            draft = store.load(self.service.owned_task(self.owner, task)["draft"])
+            self.assertEqual(len(draft["cast_ids"]), 1)
+            self.assertEqual(store.character(draft["cast_ids"][0])["count"], 6)
+            refs, _ = scene_references(draft, 0, store)
+            self.assertEqual(len(refs), 6)
+            for index, reference in enumerate(refs):
+                with Image.open(reference) as crop:
+                    self.assertEqual(
+                        crop.getpixel((20, 20)), image.getpixel((index * 100 + 20, 20))
+                    )
+            self.assertEqual(
+                [region["id"] for region in draft["selection_metadata"]["sources"][0]["regions"]],
+                [region["id"] for region in regions],
+            )
+            self.service.cancel(self.owner, task)
+
 
 class BrowserUploadTests(unittest.TestCase):
+    def test_shared_canvas_reference_interactions(self):
+        import shutil
+        import subprocess
+
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js is needed for shared canvas tests")
+        subprocess.run(
+            [node, str(Path(__file__).with_name("canvas_references.js"))],
+            check=True,
+            timeout=15,
+            capture_output=True,
+        )
+
     def test_deferred_upload_ordering(self):
         import shutil
         import subprocess

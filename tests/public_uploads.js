@@ -112,7 +112,7 @@ async function main() {
     [0.1, 0.1],
     [0.9, 0.9],
   ]);
-  state.removeView(front.id, second.id);
+  state.removeView(front.id, state.views(second.id)[0].region.id);
   assert.equal(state.views(first.id).length, 3);
   assert.equal(state.views(second.id).length, 0);
 
@@ -141,7 +141,7 @@ async function main() {
   assert.ok(!pending.has("overflow"));
   await uploads.addSetting(picker(["setting-overflow"]));
   assert.equal(state.setting, null);
-  state.removeView(state.sources.at(-1).id, first.id);
+  state.removeView(state.sources.at(-1).id, state.sources.at(-1).regions[0].id);
   const setting = uploads.addSetting(picker(["setting"]));
   await finish("setting");
   await setting;
@@ -177,7 +177,7 @@ async function main() {
   assert.equal(state.views(first.id).length, 5);
 
   // Old completion cannot clear a newer selection on the same persistent input.
-  state.removeView(state.sources.at(-2).id, first.id);
+  state.removeView(state.sources.at(-2).id, state.sources.at(-2).regions[0].id);
   const reused = picker(["older"]);
   const older = uploads.add(first.id, reused);
   await waitFor(() => pending.has("older"));
@@ -277,6 +277,67 @@ async function main() {
       .payload("Two figures", "Sushi", "")
       .references[0].regions.map((region) => region.character),
     [0, 1],
+  );
+
+  // Several regions in a shared photo may be alternate references for one identity.
+  const repeated = new ReferenceState(),
+    sameCharacter = repeated.characters[0];
+  const [onePhoto] = repeated.reserveUploads(sameCharacter.id, [
+    file("views in one photo"),
+  ]);
+  const repeatedSource = repeated.completeUpload(
+    onePhoto.id,
+    "source",
+    "digest",
+  ).source;
+  const initial = repeated.snapshot();
+  repeated.acceptSuggestions(
+    repeatedSource.id,
+    initial,
+    [0, 1, 2].map((index) => ({
+      characterId: sameCharacter.id,
+      region: {
+        kind: "box",
+        points: [
+          [index / 3, 0],
+          [(index + 1) / 3, 1],
+        ],
+      },
+    })),
+  );
+  assert.equal(repeated.characters.length, 1);
+  assert.equal(repeated.views(sameCharacter.id).length, 3);
+  const ids = repeatedSource.regions.map((region) => region.id);
+  assert.equal(new Set(ids).size, 3);
+  const firstCrop = JSON.stringify(repeatedSource.regions[0]);
+  const thirdCrop = JSON.stringify(repeatedSource.regions[2]);
+  repeated.setRegions(
+    repeatedSource.id,
+    repeatedSource.regions.map((region) =>
+      region.id === ids[1]
+        ? {
+            ...region,
+            points: [
+              [0.4, 0.1],
+              [0.6, 0.9],
+            ],
+          }
+        : region,
+    ),
+    false,
+  );
+  assert.equal(JSON.stringify(repeatedSource.regions[0]), firstCrop);
+  assert.equal(JSON.stringify(repeatedSource.regions[2]), thirdCrop);
+  repeated.removeView(repeatedSource.id, ids[1]);
+  assert.deepEqual(
+    repeatedSource.regions.map((region) => region.id),
+    [ids[0], ids[2]],
+  );
+  assert.deepEqual(
+    repeated
+      .payload("One character", "Tokyo", "")
+      .references[0].regions.map((region) => region.character),
+    [0, 0],
   );
 
   // Browser Files with blank or unknown MIME still reach authoritative byte validation.

@@ -563,7 +563,7 @@ def parse_request(request):
     if count + len(settings) > 6:
         raise PublicError("Use at most six selected references including the setting image.")
     return {
-        "legacy": "characters" not in request,
+        "legacy": "characters" not in request and all("region" in ref for ref in refs),
         "characters": characters,
         "references": refs,
         "settings": settings,

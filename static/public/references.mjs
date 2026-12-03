@@ -134,11 +134,17 @@ export class ReferenceCards {
     }
     card.append(heading);
     const tiles = element("div", { className: "view-grid" });
-    for (const { source, region } of views) {
+    for (const [viewIndex, { source, region }] of views.entries()) {
       const tile = element(
         "div",
         { className: "view-tile" },
         cropThumbnail(source, region),
+      );
+      tile.append(
+        element("strong", {
+          className: "view-label",
+          textContent: `Reference ${viewIndex + 1}`,
+        }),
       );
       tile.append(
         element("span", {
@@ -149,7 +155,7 @@ export class ReferenceCards {
       tile.append(
         button(
           "Edit view",
-          () => this.editor.open(source.id, character.id),
+          () => this.editor.open(source.id, character.id, region.id),
           "text-button",
         ),
       );
@@ -157,7 +163,7 @@ export class ReferenceCards {
         button(
           "Remove view",
           () => {
-            this.state.removeView(source.id, character.id);
+            this.state.removeView(source.id, region.id);
             this.onChange();
           },
           "text-button remove-view",

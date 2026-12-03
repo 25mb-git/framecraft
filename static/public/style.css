@@ -669,3 +669,9 @@ footer p {
     margin-top: 10px;
   }
 }
+
+.view-label {
+  display: block;
+  font-size: 12px;
+  padding: 8px 8px 0;
+}

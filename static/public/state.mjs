@@ -85,12 +85,10 @@ export class ReferenceState {
     for (const [key, upload] of this.pending)
       if (upload.characterId === id) this.pending.delete(key);
   }
-  removeView(sourceId, characterId) {
+  removeView(sourceId, viewId) {
     const source = this.source(sourceId);
     if (source) {
-      source.regions = source.regions.filter(
-        (region) => region.characterId !== characterId,
-      );
+      source.regions = source.regions.filter((region) => region.id !== viewId);
       if (!source.regions.length) source.dirty = false;
     }
   }
@@ -154,6 +152,7 @@ export class ReferenceState {
       this.sources.push(source);
     }
     source.regions.push({
+      id: this.id("view"),
       characterId: upload.characterId,
       kind: "box",
       points: [
@@ -169,7 +168,10 @@ export class ReferenceState {
     if (!source) return;
     if (regions.some((region) => !this.character(region.characterId)))
       throw new Error("The character list changed. Open the photo again.");
-    source.regions = copy(regions);
+    source.regions = copy(regions).map((region) => ({
+      ...region,
+      id: region.id || this.id("view"),
+    }));
     source.dirty = dirty;
   }
   snapshot() {
@@ -189,11 +191,12 @@ export class ReferenceState {
       throw new Error(
         "The photos, names or selections changed. Find characters again before applying suggestions.",
       );
-    if (!selections.length || selections.length > LIMITS.characters)
-      throw new Error("Keep one to three suggestions.");
+    if (!selections.length || selections.length > LIMITS.views)
+      throw new Error(
+        "Keep one to six suggestions within the reference budget.",
+      );
     const characters = copy(this.characters);
-    const regions = [],
-      assigned = new Set();
+    const regions = [];
     for (const selection of selections) {
       let character = characters.find(
         (item) => item.id === selection.characterId,
@@ -212,12 +215,11 @@ export class ReferenceState {
         character = { id: this.id("character"), name };
         characters.push(character);
       }
-      if (assigned.has(character.id))
-        throw new Error(
-          "Assign each suggestion to a different character in this photo.",
-        );
-      assigned.add(character.id);
-      regions.push({ ...copy(selection.region), characterId: character.id });
+      regions.push({
+        ...copy(selection.region),
+        id: this.id("view"),
+        characterId: character.id,
+      });
       delete regions.at(-1).character;
     }
     const otherViews = this.viewCount() - source.regions.length;
@@ -274,6 +276,7 @@ export class ReferenceState {
         .map((source) => ({
           image: source.image,
           regions: source.regions.map((region) => ({
+            id: region.id,
             kind: region.kind,
             points: region.points,
             character: this.characters.findIndex(

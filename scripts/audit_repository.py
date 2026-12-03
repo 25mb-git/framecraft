@@ -57,6 +57,7 @@ def allowed_path(name):
     if name in {
         "native/vision_proposals.swift",
         "tests/public_uploads.js",
+        "tests/canvas_references.js",
         "static/public/index.html",
         "static/public/app.js",
         "static/public/state.mjs",

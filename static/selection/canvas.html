@@ -1,14 +1,37 @@
 <div class="selector">
   <div class="tools">
-    <label>Character <select id="character"></select></label>
-    <label>Tool <select id="tool"><option value="box">Draw a box</option><option value="polygon">Freehand outline</option></select></label>
+    <label
+      >Character
+      <select id="character"></select
+    ></label>
+    <label id="reference-label"
+      >Reference
+      <select id="reference"></select
+    ></label>
+    <button id="add-reference" type="button">Add another reference</button>
+    <label
+      >Tool
+      <select id="tool">
+        <option value="box">Draw a box</option>
+        <option value="polygon">Freehand outline</option>
+      </select></label
+    >
     <button id="undo" type="button">Undo</button>
     <button id="delete" type="button">Delete selected</button>
     <button id="clear" type="button">Clear all</button>
     <button id="full" type="button">Use full image</button>
   </div>
-  <p class="hint">Drag on the photo. An outline closes when you release. Choose a character before drawing its region.</p>
-  <div class="surface"><canvas aria-label="Draw character selections on the photo"></canvas></div>
-  <div class="bottom"><button id="apply" type="button">Apply selections</button><span id="status" role="status" aria-live="polite"></span></div>
-  <p class="hint">Keyboard alternative: use precise selection controls below the image.</p>
+  <p id="drawing-hint" class="hint">
+    Choose a character before drawing its region.
+  </p>
+  <div class="surface">
+    <canvas aria-label="Draw character selections on the photo"></canvas>
+  </div>
+  <div class="bottom">
+    <button id="apply" type="button">Apply selections</button
+    ><span id="status" role="status" aria-live="polite"></span>
+  </div>
+  <p class="hint">
+    Keyboard alternative: use precise selection controls below the image.
+  </p>
 </div>
