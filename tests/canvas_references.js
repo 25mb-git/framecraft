@@ -214,6 +214,129 @@ async function main() {
     1,
     "private default mode still replaces its one region",
   );
+  // Exercise the actual public editor's Save / Escape / Discard handlers.
+  const { pathToFileURL } = require("node:url");
+  const editorSource = fs
+    .readFileSync(path.join(__dirname, "../static/public/editor.mjs"), "utf8")
+    .replace(
+      'import mountSelector from "/assets/canvas.js";',
+      "const mountSelector = () => {};",
+    )
+    .replace(
+      '"./dom.mjs"',
+      JSON.stringify(
+        pathToFileURL(path.join(__dirname, "../static/public/dom.mjs")).href,
+      ),
+    );
+  const { PhotoEditor } = await import(
+    `data:text/javascript;base64,${Buffer.from(editorSource).toString("base64")}`
+  );
+  const { ReferenceState } = await import(
+    pathToFileURL(path.join(__dirname, "../static/public/state.mjs"))
+  );
+  const controls = new Map();
+  global.document.querySelector = (id) => {
+    if (!controls.has(id))
+      controls.set(id, {
+        hidden: true,
+        focus() {
+          this.focused = true;
+        },
+        close() {
+          this.open = false;
+        },
+        replaceChildren() {},
+      });
+    return controls.get(id);
+  };
+  global.fetch = async () => ({ text: async () => "" });
+  const model = new ReferenceState();
+  const character = model.characters[0];
+  const region = {
+    id: "original",
+    characterId: character.id,
+    kind: "box",
+    points: [
+      [0, 0],
+      [1, 1],
+    ],
+  };
+  model.sources.push({ id: "photo", regions: [region], dirty: false });
+  const editor = new PhotoEditor(
+    model,
+    {},
+    () => {},
+    () => {},
+  );
+  function start() {
+    editor.sourceId = "photo";
+    editor.baseline = structuredClone({ regions: [region], dirty: false });
+    editor.addedCharacters = [];
+    editor.dialog.open = true;
+    editor.precisePending = false;
+    model.setRegions(
+      "photo",
+      [
+        {
+          ...region,
+          points: [
+            [0, 0],
+            [0.5, 1],
+          ],
+        },
+      ],
+      true,
+    );
+  }
+  start();
+  let prevented = false;
+  editor.dialog.oncancel({
+    preventDefault() {
+      prevented = true;
+    },
+  });
+  assert.equal(prevented, true, "Escape must not bypass unsaved guard");
+  assert.equal(editor.dialog.open, true);
+  assert.equal(controls.get("#editor-unsaved").hidden, false);
+  assert.equal(controls.get("#editor-keep").focused, true);
+  controls.get("#editor-keep").onclick();
+  assert.equal(controls.get("#editor-unsaved").hidden, true);
+  editor.save();
+  assert.equal(
+    editor.dialog.open,
+    false,
+    "Save applies and closes without requiring a story prompt",
+  );
+  assert.equal(model.source("photo").dirty, false);
+  start();
+  model.sources.push({
+    id: "other",
+    regions: [{ ...region, id: "other-view" }],
+    dirty: false,
+  });
+  editor.discard();
+  assert.deepEqual(model.source("photo").regions, [region]);
+  assert.equal(
+    model.source("other").regions.length,
+    1,
+    "Discard preserves other photos",
+  );
+  start();
+  editor.precisePending = true;
+  editor.save();
+  assert.equal(
+    editor.dialog.open,
+    true,
+    "Uncommitted precise fields cannot silently save stale geometry",
+  );
+  editor.precisePending = false;
+  model.setRegions("photo", [region, { ...region, id: "duplicate" }], true);
+  editor.save();
+  assert.equal(
+    editor.dialog.open,
+    true,
+    "Duplicate references cannot be saved",
+  );
   console.log(
     "Canvas pointer, individual reference edits, precise boxes and private compatibility passed",
   );

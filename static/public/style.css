@@ -424,21 +424,70 @@ button:disabled {
 #photo-editor {
   width: min(760px, calc(100% - 24px));
   max-height: calc(100dvh - 32px);
-  overflow: auto;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 16px;
-  padding: 22px;
+  padding: 0;
   color: #1d2433;
   background: white;
+}
+#photo-editor[open] {
+  display: flex;
+  flex-direction: column;
 }
 #photo-editor::backdrop {
   background: #11182780;
 }
+.editor-heading,
+.editor-footer {
+  flex: none;
+  padding: 16px 20px;
+  background: white;
+}
 .editor-heading {
+  border-bottom: 1px solid var(--line);
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 16px;
+}
+.editor-heading > div {
+  min-width: 0;
+}
+#editor-filename {
+  margin: 5px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+.editor-scroll {
+  overflow: auto;
+  min-height: 0;
+  padding: 16px 20px;
+}
+.editor-auto {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.editor-footer {
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-end;
+}
+#editor-unsaved {
+  flex: 1;
+}
+#editor-unsaved p {
+  margin: 0 0 8px;
+}
+#editor-unsaved button {
+  margin: 0 6px 4px 0;
 }
 .editor-heading h2 {
   margin: 0;
@@ -658,8 +707,16 @@ footer p {
   .job {
     padding: 16px;
   }
-  #photo-editor {
-    padding: 16px;
+  .editor-heading,
+  .editor-footer,
+  .editor-scroll {
+    padding: 12px;
+  }
+  .editor-footer {
+    flex-wrap: wrap;
+  }
+  #editor-unsaved {
+    flex-basis: 100%;
   }
   footer {
     display: block;

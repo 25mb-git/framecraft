@@ -98,9 +98,11 @@ export default function ({ data, parentElement, setStateValue }) {
     query("#delete").disabled = data.disabled || !state.selected;
     query("#apply").disabled = data.disabled || !state.dirty;
     query("#undo").disabled = data.disabled || !state.history.length;
-    query("#status").textContent = state.dirty
-      ? "Changes not applied. Apply selections to continue."
-      : `${state.regions.length} reference(s) applied.`;
+    query("#status").textContent = data.external_save
+      ? `${state.regions.length} reference(s). Save references when finished.`
+      : state.dirty
+        ? "Changes not applied. Apply selections to continue."
+        : `${state.regions.length} reference(s) applied.`;
     query("#drawing-hint").textContent = multiple
       ? state.selected
         ? "Drawing replaces only the selected reference. Use Add another reference to keep it and draw a new one."
@@ -110,6 +112,13 @@ export default function ({ data, parentElement, setStateValue }) {
   function draw() {
     updateControls();
     if (!state.ready) return;
+    if (data.fit_height) {
+      const heightLimit = Math.max(
+        160,
+        Math.min(400, window.innerHeight * 0.38),
+      );
+      canvas.style.width = `${Math.min(canvas.parentElement.clientWidth, (heightLimit * state.image.naturalWidth) / state.image.naturalHeight)}px`;
+    }
     const width = canvas.getBoundingClientRect().width;
     const height =
       (width * state.image.naturalHeight) / state.image.naturalWidth;
@@ -345,9 +354,11 @@ export default function ({ data, parentElement, setStateValue }) {
   }
   const observer = new ResizeObserver(draw);
   observer.observe(canvas.parentElement);
+  if (data.fit_height) window.addEventListener("resize", draw);
   draw();
   return () => {
     observer.disconnect();
+    if (data.fit_height) window.removeEventListener("resize", draw);
     canvas.onpointerdown =
       canvas.onpointermove =
       canvas.onpointerup =

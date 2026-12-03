@@ -128,15 +128,42 @@
       </footer>
       <dialog id="photo-editor" aria-labelledby="editor-title">
         <div class="editor-heading">
-          <h2 id="editor-title">Edit photo</h2>
-          <button id="editor-close" type="button">Close editor</button>
+          <div>
+            <h2 id="editor-title">Edit references</h2>
+            <p id="editor-filename"></p>
+          </div>
+          <button
+            id="editor-close"
+            type="button"
+            aria-label="Close reference editor"
+          >
+            Close
+          </button>
         </div>
-        <p id="editor-notice" class="hint" role="status">
-          Select names before drawing. Apply changes before closing.
-        </p>
-        <button id="find-characters" type="button">Find characters</button>
-        <div id="suggestions" class="suggestions"></div>
-        <div id="editor-body"></div>
+        <div class="editor-scroll">
+          <div class="editor-auto">
+            <button id="find-characters" type="button">Find characters</button
+            ><span class="hint">Suggest selections from this photo</span>
+          </div>
+          <p id="editor-notice" class="hint" role="status"></p>
+          <div id="suggestions" class="suggestions"></div>
+          <div id="editor-body"></div>
+        </div>
+        <div class="editor-footer">
+          <div
+            id="editor-unsaved"
+            hidden
+            role="group"
+            aria-label="Unsaved reference changes"
+          >
+            <p>You have unsaved changes.</p>
+            <button id="editor-keep" type="button">Keep editing</button>
+            <button id="editor-discard" type="button">Discard changes</button>
+          </div>
+          <button id="editor-save" type="button" class="primary">
+            Save references
+          </button>
+        </div>
       </dialog>
     </main>
   </body>

@@ -86,3 +86,81 @@ canvas {
 [hidden] {
   display: none !important;
 }
+
+/* Public editor presentation; private controls keep their existing layout. */
+.public-targets label {
+  flex: 1;
+  min-width: 100px;
+}
+.public-targets select {
+  width: 100%;
+}
+.public-targets .prominent {
+  background: #6254e8;
+  color: white;
+  border-color: #6254e8;
+}
+.drawing-tools {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.drawing-tools [aria-pressed="true"] {
+  background: #efedff;
+  border-color: #6254e8;
+  color: #4033a5;
+}
+.extra-tools {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+.more-tools {
+  flex: 1;
+}
+.more-tools summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+}
+.more-tools summary::before {
+  content: "+";
+  margin-right: 8px;
+}
+.more-tools[open] > summary::before {
+  content: "−";
+}
+.more-tools button {
+  margin: 4px 4px 4px 0;
+}
+.destructive {
+  color: #a22d3c;
+}
+.public-targets ~ .surface canvas {
+  margin: auto;
+}
+.precision {
+  padding: 8px 0;
+  font-size: 14px;
+}
+.precision label {
+  display: inline-flex;
+  width: calc(50% - 12px);
+  margin: 8px 4px;
+}
+.precision input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  font: inherit;
+  font-size: 16px;
+}
+@media (max-width: 500px) {
+  .public-targets .prominent {
+    flex-basis: 100%;
+  }
+}

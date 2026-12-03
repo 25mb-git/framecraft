@@ -241,13 +241,13 @@ export class ReferenceState {
     if (this.usedCapacity() > LIMITS.views)
       return "Keep up to six reference views including the setting photo.";
     if (this.sources.some((source) => source.dirty))
-      return "Apply your selection changes in the photo editor.";
+      return "Save your reference changes in the photo editor.";
     for (const source of this.sources) {
       const shapes = source.regions.map((region) =>
         JSON.stringify([region.kind, region.points]),
       );
       if (new Set(shapes).size !== shapes.length)
-        return "Edit the shared photo to select a different region for each character.";
+        return "Edit the shared photo to select a different region for each reference.";
     }
     const names = this.characters.map((character) => nameKey(character.name));
     if (names.some((name) => !name)) return "Name each character.";
