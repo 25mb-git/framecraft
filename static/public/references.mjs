@@ -20,6 +20,8 @@ export class ReferenceCards {
     });
     this.errors = new Map();
     this.pickers = new Map();
+    this.addingCharacter = false;
+    this.newCharacterError = "";
   }
   showError(message, characterId) {
     this.errors.set(characterId, message);
@@ -40,42 +42,142 @@ export class ReferenceCards {
       }
     }
   }
-  photoButton(characterId, text) {
-    if (!this.pickers.has(characterId)) {
-      // Keep the real File input connected and unchanged until its upload ends.
-      // Rendering cards must never reset or detach an iPhone library selection.
+  picker(key, onSelect) {
+    if (!this.pickers.has(key)) {
+      // Keep each input connected until its File objects have been consumed.
+      // Card rerenders must not interrupt an iPhone Photo Library selection.
       const input = element("input", {
         type: "file",
         accept: "image/*",
         multiple: true,
         hidden: true,
       });
-      input.onchange = () => this.addPhotos(characterId, input);
+      input.onchange = () => onSelect(input);
       document.querySelector("#photo-inputs").append(input);
-      this.pickers.set(characterId, input);
+      this.pickers.set(key, input);
     }
-    return button(
-      text,
-      () => this.pickers.get(characterId).click(),
-      "add-views",
+    return this.pickers.get(key);
+  }
+  photoButton(characterId, text, className = "add-views") {
+    const input = this.picker(characterId, (selected) =>
+      this.addPhotos(characterId, selected),
     );
+    const action = button(text, () => input.click(), className);
+    action.dataset.uploadCharacterId = characterId;
+    action.disabled = this.state.usedCapacity() >= LIMITS.views;
+    return action;
+  }
+  addCharacter() {
+    if (this.addingCharacter) return;
+    this.picker("new-character", (input) =>
+      this.addCharacterPhotos(input),
+    ).click();
+  }
+  async addCharacterPhotos(input) {
+    if (!input.files.length || this.addingCharacter) return;
+    this.newCharacterError = "";
+    let character;
+    try {
+      // Opening or cancelling the picker never creates an empty identity.
+      character = this.state.addCharacter();
+      this.addingCharacter = true;
+      await this.uploads.add(character.id, input);
+    } catch (error) {
+      this.newCharacterError = error.message;
+    } finally {
+      if (
+        character &&
+        this.state.character(character.id) &&
+        !this.state.views(character.id).length
+      ) {
+        this.newCharacterError =
+          this.errors.get(character.id) || this.newCharacterError;
+        this.errors.delete(character.id);
+        if (this.state.characters.length > 1) {
+          this.state.removeCharacter(character.id);
+          const unusedPicker = this.pickers.get(character.id);
+          if (unusedPicker && !this.uploads.isReading(unusedPicker)) {
+            unusedPicker.remove();
+            this.pickers.delete(character.id);
+          }
+        }
+      }
+      this.addingCharacter = false;
+      if (!this.uploads.isReading(input)) input.value = "";
+      this.onChange();
+    }
+  }
+  emptyCard(character) {
+    const card = element(
+      "div",
+      { className: "character-welcome" },
+      element("p", {
+        className: "welcome-title",
+        textContent: "Start with a character photo",
+      }),
+      element("p", {
+        className: "hint",
+        textContent: "Choose one or more photos of the same character.",
+      }),
+      this.photoButton(
+        character.id,
+        "Add your first character",
+        "primary first-character",
+      ),
+    );
+    if (this.errors.has(character.id))
+      card.append(
+        element("p", {
+          className: "error",
+          role: "alert",
+          textContent: this.errors.get(character.id),
+        }),
+      );
+    return card;
   }
   render() {
     const active = document.activeElement;
     const focused = active?.dataset?.characterId;
+    const focusedUpload = active?.dataset?.uploadCharacterId;
     const selection = focused
       ? [active.selectionStart, active.selectionEnd]
       : null;
     const host = document.querySelector("#characters");
     host.replaceChildren();
+    const empty =
+      this.state.characters.length === 1 &&
+      !this.state.viewCount() &&
+      !this.state.pending.size;
     for (const character of this.state.characters)
-      host.append(this.characterCard(character));
+      host.append(
+        empty ? this.emptyCard(character) : this.characterCard(character),
+      );
+    document.querySelector("#add-character").hidden = empty;
     document.querySelector("#add-character").disabled =
-      this.state.characters.length >= LIMITS.characters;
+      this.state.characters.length >= LIMITS.characters ||
+      this.state.usedCapacity() >= LIMITS.views ||
+      this.addingCharacter;
     document.querySelector("#reference-capacity").textContent =
-      `${this.state.usedCapacity()} of ${LIMITS.views} reference slots used`;
+      `${this.state.usedCapacity()} of ${LIMITS.views} references used`;
+    document.querySelector("#reference-capacity").hidden = empty;
+    document.querySelector("#character-error").textContent =
+      this.newCharacterError;
+    document.querySelector("#character-limit").textContent =
+      this.state.usedCapacity() >= LIMITS.views
+        ? "All 6 references are in use, including any setting photo. Remove a photo or crop to add another."
+        : this.state.characters.length >= LIMITS.characters
+          ? "All 3 characters added. You can still add more photos to a character."
+          : "";
+    document.querySelector("#add-character").textContent = this.addingCharacter
+      ? "Adding photos…"
+      : "Add another character";
     this.renderSources();
     this.renderSetting();
+    if (focusedUpload) {
+      [...host.querySelectorAll("button")]
+        .find((item) => item.dataset.uploadCharacterId === focusedUpload)
+        ?.focus({ preventScroll: true });
+    }
     if (focused) {
       const input = [...host.querySelectorAll("input")].find(
         (item) => item.dataset.characterId === focused,
@@ -105,7 +207,13 @@ export class ReferenceCards {
       name,
       element("span", {
         className: "view-count",
-        textContent: `${views.length} view${views.length === 1 ? "" : "s"}`,
+        textContent: views.length
+          ? `${views.length} photo reference${views.length === 1 ? "" : "s"}`
+          : [...this.state.pending.values()].some(
+                (upload) => upload.characterId === character.id,
+              )
+            ? "Adding photos…"
+            : "",
       }),
     );
     if (this.state.characters.length > 1) {
@@ -176,8 +284,8 @@ export class ReferenceCards {
       tiles.append(
         element(
           "div",
-          { className: "pending-view" },
-          element("span", { textContent: `Preparing ${upload.file.name}…` }),
+          { className: "pending-view", role: "status" },
+          element("span", { textContent: `Adding ${upload.file.name}…` }),
           button("Cancel upload", () => {
             this.state.cancelUpload(upload.id);
             this.onChange();
@@ -197,7 +305,9 @@ export class ReferenceCards {
     card.append(
       this.photoButton(
         character.id,
-        views.length ? "Add another view" : "Add photos",
+        views.length
+          ? "Add more photos of this character"
+          : "Add photos of this character",
       ),
     );
     if (this.errors.has(character.id)) {

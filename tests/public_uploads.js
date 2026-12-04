@@ -401,6 +401,9 @@ async function main() {
       this.parent = null;
     }
     setAttribute() {}
+    click() {
+      this.clicked = true;
+    }
     get childElementCount() {
       return this.children.length;
     }
@@ -445,6 +448,12 @@ async function main() {
       () => true,
     );
     controller.render();
+    assert.equal(nodes.get("#add-character").hidden, true);
+    assert.equal(nodes.get("#reference-capacity").hidden, true);
+    assert.equal(
+      nodes.get("#characters").children[0].className,
+      "character-welcome",
+    );
     const identity = connectedState.characters[0].id;
     const connectedInput = controller.pickers.get(identity);
     connectedInput.value = "library selection";
@@ -459,6 +468,78 @@ async function main() {
     await consumption;
     assert.equal(connectedInput.isConnected, true);
     assert.equal(connectedInput.value, "");
+    controller.render();
+    assert.equal(nodes.get("#add-character").hidden, false);
+    controller.addCharacter();
+    const newInput = controller.pickers.get("new-character");
+    assert.equal(newInput.clicked, true);
+    assert.equal(
+      connectedState.characters.length,
+      1,
+      "Opening a picker does not create a character",
+    );
+    newInput.files = [];
+    await controller.addCharacterPhotos(newInput);
+    assert.equal(
+      connectedState.characters.length,
+      1,
+      "Picker cancellation leaves no blank card",
+    );
+    const failure = deferred();
+    connectedUploads.api.prepare = () => failure.promise;
+    connectedUploads.onError = (message, id) =>
+      controller.showError(message, id);
+    newInput.files = [file("unsupported photo")];
+    newInput.value = "phone file";
+    const failedUpload = controller.addCharacterPhotos(newInput);
+    assert.equal(connectedState.characters.length, 2);
+    assert.equal(newInput.isConnected, true);
+    assert.equal(
+      newInput.value,
+      "phone file",
+      "New-character picker remains intact while consuming files",
+    );
+    failure.reject(new Error("Unsupported photo"));
+    await failedUpload;
+    assert.equal(
+      connectedState.characters.length,
+      1,
+      "All-failed new character is removed",
+    );
+    assert.match(controller.newCharacterError, /Unsupported photo/);
+    assert.equal(
+      connectedState.views(identity).length,
+      1,
+      "Existing references survive failed onboarding",
+    );
+    connectedUploads.api.prepare = async () => "new-photo";
+    newInput.files = [file("retry photo")];
+    await controller.addCharacterPhotos(newInput);
+    assert.equal(
+      connectedState.characters.length,
+      2,
+      "Retry creates exactly one identity",
+    );
+    assert.equal(
+      connectedState.views(connectedState.characters[1].id).length,
+      1,
+    );
+    assert.equal(controller.newCharacterError, "");
+    const cancelled = deferred();
+    connectedUploads.api.prepare = () => cancelled.promise;
+    newInput.files = [file("cancelled new character")];
+    const cancellation = controller.addCharacterPhotos(newInput);
+    await waitFor(() => connectedState.pending.size === 1);
+    connectedState.cancelUpload([...connectedState.pending.keys()][0]);
+    cancelled.resolve("cancelled-photo");
+    await cancellation;
+    assert.equal(
+      connectedState.characters.length,
+      2,
+      "Cancelling preparation removes only the empty provisional identity",
+    );
+    controller.render();
+    assert.equal(nodes.get("#character-limit").textContent, "");
   } finally {
     globalThis.document = previousDocument;
     globalThis.Image = previousImage;

@@ -47,14 +47,7 @@ editor = new PhotoEditor(state, api, refresh, message);
 cards = new ReferenceCards(state, uploads, editor, refresh, message);
 results = new ResultsPanel(api, updateReady, message);
 
-$("#add-character").onclick = () => {
-  try {
-    state.addCharacter();
-    refresh();
-  } catch (error) {
-    message(error.message, true);
-  }
-};
+$("#add-character").onclick = () => cards.addCharacter();
 $("#setting").onchange = (event) => {
   cards.errors.delete("setting");
   uploads.addSetting(event.target);
