@@ -256,6 +256,8 @@ export class ReferenceState {
     const empty = this.characters.find(
       (character) => !this.views(character.id).length,
     );
+    if (empty && this.characters.length === 1)
+      return "Choose Add your first character to get started.";
     if (empty)
       return `Add a photo for ${empty.name}, or remove that unused character.`;
     return "";

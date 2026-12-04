@@ -449,6 +449,10 @@ async function main() {
     );
     controller.render();
     assert.equal(nodes.get("#add-character").hidden, true);
+    assert.equal(
+      connectedState.blockingReason(),
+      "Choose Add your first character to get started.",
+    );
     assert.equal(nodes.get("#reference-capacity").hidden, true);
     assert.equal(
       nodes.get("#characters").children[0].className,
@@ -525,6 +529,50 @@ async function main() {
       1,
     );
     assert.equal(controller.newCharacterError, "");
+    for (const outcome of ["fail", "cancel", "both-fail"]) {
+      const first = deferred(),
+        second = deferred();
+      connectedUploads.api.prepare = (selected) =>
+        selected.name === "batch-a" ? first.promise : second.promise;
+      newInput.files = [file("batch-a")];
+      const batchA = controller.addCharacterPhotos(newInput);
+      const provisional = connectedState.characters.at(-1);
+      const otherInput = controller.picker(provisional.id, (input) =>
+        controller.addPhotos(provisional.id, input),
+      );
+      otherInput.files = [file("batch-b")];
+      const batchB = controller.addPhotos(provisional.id, otherInput);
+      if (outcome === "cancel") {
+        const original = [...connectedState.pending.values()].find(
+          (upload) => upload.file.name === "batch-a",
+        );
+        connectedState.cancelUpload(original.id);
+        first.resolve("cancelled-a");
+      } else first.reject(new Error("Failed A"));
+      await batchA;
+      assert.ok(
+        connectedState.character(provisional.id),
+        "First batch ending must preserve a character with another batch pending",
+      );
+      if (outcome === "both-fail") second.reject(new Error("Failed B"));
+      else second.resolve("successful-b");
+      await batchB;
+      if (outcome === "both-fail") {
+        assert.equal(
+          connectedState.character(provisional.id),
+          undefined,
+          "All failed overlapping batches leave no ghost character",
+        );
+        assert.match(controller.newCharacterError, /Failed B/);
+      } else {
+        assert.equal(
+          connectedState.views(provisional.id).length,
+          1,
+          "The second batch must complete for its original character",
+        );
+        connectedState.removeCharacter(provisional.id);
+      }
+    }
     const cancelled = deferred();
     connectedUploads.api.prepare = () => cancelled.promise;
     newInput.files = [file("cancelled new character")];

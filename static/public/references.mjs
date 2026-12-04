@@ -22,6 +22,7 @@ export class ReferenceCards {
     this.pickers = new Map();
     this.addingCharacter = false;
     this.newCharacterError = "";
+    this.provisionalCharacters = new Set();
   }
   showError(message, characterId) {
     this.errors.set(characterId, message);
@@ -33,6 +34,7 @@ export class ReferenceCards {
     try {
       await this.uploads.add(characterId, input);
     } finally {
+      this.settleCharacter(characterId);
       if (
         !this.state.character(characterId) &&
         !this.uploads.isReading(input)
@@ -41,6 +43,34 @@ export class ReferenceCards {
         this.pickers.delete(characterId);
       }
     }
+  }
+  settleCharacter(characterId) {
+    if (!this.provisionalCharacters.has(characterId)) return;
+    if (
+      [...this.state.pending.values()].some(
+        (upload) => upload.characterId === characterId,
+      )
+    )
+      return;
+    this.provisionalCharacters.delete(characterId);
+    if (
+      this.state.character(characterId) &&
+      !this.state.views(characterId).length
+    ) {
+      this.newCharacterError =
+        this.errors.get(characterId) || this.newCharacterError;
+      this.errors.delete(characterId);
+      if (this.state.characters.length > 1)
+        this.state.removeCharacter(characterId);
+    }
+    if (!this.state.character(characterId)) {
+      const input = this.pickers.get(characterId);
+      if (input && !this.uploads.isReading(input)) {
+        input.remove();
+        this.pickers.delete(characterId);
+      }
+    }
+    this.onChange();
   }
   picker(key, onSelect) {
     if (!this.pickers.has(key)) {
@@ -80,28 +110,13 @@ export class ReferenceCards {
     try {
       // Opening or cancelling the picker never creates an empty identity.
       character = this.state.addCharacter();
+      this.provisionalCharacters.add(character.id);
       this.addingCharacter = true;
       await this.uploads.add(character.id, input);
     } catch (error) {
       this.newCharacterError = error.message;
     } finally {
-      if (
-        character &&
-        this.state.character(character.id) &&
-        !this.state.views(character.id).length
-      ) {
-        this.newCharacterError =
-          this.errors.get(character.id) || this.newCharacterError;
-        this.errors.delete(character.id);
-        if (this.state.characters.length > 1) {
-          this.state.removeCharacter(character.id);
-          const unusedPicker = this.pickers.get(character.id);
-          if (unusedPicker && !this.uploads.isReading(unusedPicker)) {
-            unusedPicker.remove();
-            this.pickers.delete(character.id);
-          }
-        }
-      }
+      if (character) this.settleCharacter(character.id);
       this.addingCharacter = false;
       if (!this.uploads.isReading(input)) input.value = "";
       this.onChange();
